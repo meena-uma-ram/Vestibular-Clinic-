@@ -1,0 +1,76 @@
+# Vestibular Clinic
+
+A web platform for vestibular (dizziness and balance) clinics: assessment, diagnosis, treatment and follow-up of dizzy patients, for real clinics, multi-clinic use and teaching.
+
+It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision aid. The clinical rules from v85 were ported into a tested engine, and the product now has patient records, video nystagmus measurement, outcome tracking and an AI assistant.
+
+> **Status: phase 1 (foundation).** Decision support for trained clinicians, not a medical device. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is built, what is not yet, and what must happen before routine clinical use.
+
+## What it does
+
+| Area | What you get |
+|---|---|
+| **BPPV canal finder** | Records each positional test; narrows to canal × side × mechanism (posterior, lateral geotropic / apogeotropic, anterior, multi-canal, central warning patterns); shows the most useful next test. |
+| **Treatment planner** | Chooses the maneuver from the canal and the patient's precautions (neck, mobility, pregnancy, vascular…), with alternatives, what to avoid and modifications. |
+| **HINTS+** | Gate (is HINTS valid here?) and interpretation following GRACE-3, including gait grading and the "no nystagmus" trap. |
+| **Video nystagmus** | Webcam eye tracking in the browser (MediaPipe iris landmarks). Measures fast-phase direction, slow-phase velocity, latency and duration, and turns them into positional findings. Video never leaves the device. |
+| **Patient records** | Patients, visits, signed (locked) visits, treatment log. Identity and findings are encrypted at rest (AES-256-GCM, per-clinic keys). |
+| **Outcomes** | DHI and ABC questionnaires with severity bands, trend charts and minimal-clinically-important-change flags. |
+| **Clinics & teaching** | Multiple clinics per user, roles (admin, clinician, student), teaching clinics with synthetic cases where students have read-only access. Full audit log. |
+| **AI assistant** | Optional. Claude reviews the structured findings and the rule engine's result: differential, disagreements with the engine, next steps, report draft. Receives no identifiers and no free text. |
+
+## Layout
+
+```
+packages/engine   Clinical rules: BPPV finder + planner, HINTS+, DHI/ABC, nystagmus signal analysis (no UI, fully tested)
+apps/api          Fastify + Postgres server: auth, clinics, encrypted records, audit, outcomes, AI assistant
+apps/web          React app: patient list, patient record, visit workspace, video capture, clinic admin
+```
+
+## Run it locally
+
+Needs Node 22+ and PostgreSQL 14+.
+
+```bash
+npm install
+```
+
+```bash
+npm run vision-assets
+```
+
+Create a database (example: a local Postgres on port 54329 with user `vcp`) and configure the API:
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+Edit `apps/api/.env`: set `DATABASE_URL`, and for anything beyond a demo set `MASTER_KEY` (32 random bytes, base64). To create the first clinic, set `ALLOW_SIGNUP=true` once, then turn it off.
+
+```bash
+set -a; . apps/api/.env; set +a; npm run dev:api
+```
+
+In another terminal:
+
+```bash
+npm run dev:web
+```
+
+Open http://localhost:5173, choose **Create a clinic**, and pick **Teaching** to try it with synthetic cases.
+
+## Tests
+
+```bash
+npm test
+```
+
+- `packages/engine`: 46 standard clinical cases (canal finder, planner, HINTS+, questionnaires) and synthetic nystagmus recordings (latency, duration, direction, blinks, roll-test side).
+- `apps/api`: 16 tests against a real Postgres: clinic separation, encryption at rest, ciphertext tamper detection, roles, signed-visit locking, outcome scoring, audit trail, AI payload de-identification. Set `TEST_DATABASE_URL` (default `postgres://vcp@localhost:54329/vcp_test`; the test **drops and recreates** that database's schema).
+
+## Security notes
+
+- Patient identity and visit findings are encrypted with keys derived from `MASTER_KEY`. Losing the key makes the data unreadable; keep it in a secrets manager and back it up separately from the database.
+- Without `MASTER_KEY` the server uses a public development key and warns at start-up. Never store real patients that way.
+- Sessions are httpOnly, SameSite=Strict cookies; state-changing requests must be JSON; login attempts are throttled.
+- The AI assistant sends only structured findings and an age band. Before enabling it with real patients, the clinic needs data-processing terms with Anthropic that cover health data in its jurisdiction.

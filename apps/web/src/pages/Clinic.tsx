@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { api, ApiError, type Me } from '../api.ts';
+
+interface Stats {
+  patients: number;
+  visitsLast30Days: number;
+  diagnoses: { code: string; n: number }[];
+}
+interface Member {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+interface AuditRow {
+  at: string;
+  action: string;
+  entity: string | null;
+  entity_id: string | null;
+  user_name: string | null;
+  ip: string | null;
+}
+
+export function Clinic({ me }: { me: Me }) {
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [err, setErr] = useState('');
+  const admin = me.role === 'admin';
+  const load = () => {
+    api.get<Stats>('/api/clinic/stats').then(setStats);
+    if (admin) {
+      api.get<Member[]>('/api/clinic/members').then(setMembers);
+      api.get<AuditRow[]>('/api/clinic/audit?limit=100').then(setAudit);
+    }
+  };
+  useEffect(load, [me.clinicId]);
+  const maxDx = Math.max(1, ...(stats?.diagnoses.map((d) => d.n) ?? []));
+
+  return (
+    <div className="stack">
+      <h1>{me.clinics.find((c) => c.id === me.clinicId)?.name}</h1>
+      {stats && (
+        <div className="grid2">
+          <div className="card">
+            <div className="kpis">
+              <div className="kpi">
+                <b>{stats.patients}</b>
+                <small>patients</small>
+              </div>
+              <div className="kpi">
+                <b>{stats.visitsLast30Days}</b>
+                <small>visits, last 30 days</small>
+              </div>
+            </div>
+          </div>
+          <div className="card">
+            <h3>Working diagnoses (all visits)</h3>
+            {stats.diagnoses.length === 0 && <p className="muted small">None yet.</p>}
+            {stats.diagnoses.map((d) => (
+              <div key={d.code} className="row small" style={{ gap: 8, margin: '3px 0' }}>
+                <span style={{ width: 170 }}>{d.code}</span>
+                <span style={{ flex: 1, background: '#eef2f5', borderRadius: 4, height: 10 }}>
+                  <span style={{ display: 'block', width: `${(d.n / maxDx) * 100}%`, height: 10, background: '#0d6e8a', borderRadius: 4 }} />
+                </span>
+                <span style={{ width: 28, textAlign: 'right' }}>{d.n}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {admin && (
+        <div className="card stack">
+          <h2>Team</h2>
+          <table className="list">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id}>
+                  <td>{m.name}</td>
+                  <td>{m.email}</td>
+                  <td>{m.role}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <form
+            className="row"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const f = Object.fromEntries(new FormData(form)) as Record<string, string>;
+              setErr('');
+              try {
+                await api.post('/api/clinic/members', { name: f.name, email: f.email, role: f.role, ...(f.password ? { password: f.password } : {}) });
+                form.reset();
+                load();
+              } catch (x) {
+                setErr(x instanceof ApiError ? x.message : 'Failed');
+              }
+            }}
+          >
+            <input name="name" placeholder="Name" required />
+            <input name="email" type="email" placeholder="Email" required />
+            <select name="role" defaultValue="clinician">
+              <option value="clinician">Clinician</option>
+              <option value="admin">Administrator</option>
+              {me.clinicKind === 'teaching' && <option value="student">Student (read-only)</option>}
+            </select>
+            <input name="password" type="password" placeholder="Initial password (new users)" minLength={12} autoComplete="new-password" />
+            <button className="btn primary">Add</button>
+            {err && <span className="error">{err}</span>}
+          </form>
+        </div>
+      )}
+      {admin && (
+        <div className="card" style={{ padding: 0 }}>
+          <h2 style={{ padding: '14px 18px 0' }}>Audit log</h2>
+          <p className="muted small" style={{ padding: '0 18px' }}>
+            Every sign-in, every opening and change of a patient record, and every AI assistant request.
+          </p>
+          <table className="list small">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Who</th>
+                <th>Action</th>
+                <th>Record</th>
+              </tr>
+            </thead>
+            <tbody>
+              {audit.map((a, i) => (
+                <tr key={i}>
+                  <td>{new Date(a.at).toLocaleString()}</td>
+                  <td>{a.user_name ?? '—'}</td>
+                  <td>{a.action}</td>
+                  <td className="muted">{a.entity ? `${a.entity} ${a.entity_id?.slice(0, 8) ?? ''}` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

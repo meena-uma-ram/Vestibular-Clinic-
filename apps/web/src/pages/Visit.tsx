@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, ApiError, type Me } from '../api.ts';
+import type { VisitData } from '../visitTypes.ts';
+import { BppvResult, PositionalPanel } from '../components/PositionalPanel.tsx';
+import { HintsPanel, HintsResult } from '../components/HintsPanel.tsx';
+import { VideoPanel } from '../components/VideoPanel.tsx';
+import { AssistantPanel } from '../components/AssistantPanel.tsx';
+
+interface VisitResp {
+  id: string;
+  patientId: string;
+  date: string;
+  status: 'open' | 'signed';
+  updatedAt: string;
+  data: VisitData;
+}
+
+type Tab = 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
+const TABS: [Tab, string][] = [
+  ['positional', 'Positional tests (BPPV)'],
+  ['hints', 'Acute dizziness (HINTS+)'],
+  ['video', 'Video nystagmus'],
+  ['notes', 'History & notes'],
+  ['assistant', 'AI assistant'],
+];
+
+export function Visit({ id, me }: { id: string; me: Me }) {
+  const [v, setV] = useState<VisitResp | null>(null);
+  const [data, setData] = useState<VisitData | null>(null);
+  const [tab, setTab] = useState<Tab>('positional');
+  const [save, setSave] = useState<'saved' | 'saving' | 'dirty' | string>('saved');
+  const base = useRef<string>('');
+  const timer = useRef<number>(0);
+  const pending = useRef<VisitData | null>(null);
+  const inflight = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    api.get<VisitResp>(`/api/visits/${id}`).then((r) => {
+      setV(r);
+      setData(r.data);
+      base.current = r.updatedAt;
+    });
+  }, [id]);
+
+  const readOnly = me.role === 'student' || v?.status === 'signed';
+
+  // one save at a time, so each request carries the version stamp of the previous one
+  const flush = useCallback(async (): Promise<void> => {
+    clearTimeout(timer.current);
+    if (inflight.current) await inflight.current;
+    const d = pending.current;
+    if (!d) return;
+    pending.current = null;
+    setSave('saving');
+    inflight.current = (async () => {
+      try {
+        const r = await api.put<{ updatedAt: string }>(`/api/visits/${id}`, { data: d, baseUpdatedAt: base.current });
+        base.current = r.updatedAt;
+        setSave(pending.current ? 'dirty' : 'saved');
+      } catch (e) {
+        pending.current = pending.current ?? d;
+        setSave(e instanceof ApiError ? `Not saved: ${e.message}` : 'Not saved: offline?');
+      } finally {
+        inflight.current = null;
+      }
+    })();
+    await inflight.current;
+    if (pending.current) timer.current = window.setTimeout(flush, 700);
+  }, [id]);
+
+  // save on leave
+  useEffect(() => {
+    const on = (e: BeforeUnloadEvent) => {
+      if (pending.current) {
+        void flush();
+        e.preventDefault();
+      }
+    };
+    addEventListener('beforeunload', on);
+    return () => {
+      removeEventListener('beforeunload', on);
+      void flush();
+    };
+  }, [flush]);
+
+  const set = (d: VisitData) => {
+    if (readOnly) return;
+    setData(d);
+    pending.current = d;
+    setSave('dirty');
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, 700);
+  };
+
+  if (!v || !data) return <div className="muted">Loading…</div>;
+
+  return (
+    <div className="stack">
+      <div className="row">
+        <div>
+          <a href={`#/patients/${v.patientId}`} className="small">
+            ← Patient
+          </a>
+          <h1>Visit · {v.date}</h1>
+        </div>
+        <div className="row" style={{ marginLeft: 'auto' }}>
+          <span className="saved" role="status">
+            {v.status === 'signed' ? 'Signed: read-only' : save === 'saved' ? 'All changes saved' : save === 'saving' ? 'Saving…' : save === 'dirty' ? 'Editing…' : <span className="error">{save}</span>}
+          </span>
+          {v.status === 'open' && me.role !== 'student' && (
+            <button
+              className="btn"
+              onClick={async () => {
+                if (!confirm('Sign this visit? It can no longer be edited afterwards.')) return;
+                await flush();
+                await api.post(`/api/visits/${id}/sign`);
+                setV({ ...v, status: 'signed' });
+              }}
+            >
+              Sign visit
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="split">
+        <div>
+          <div className="tabs" role="tablist">
+            {TABS.map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
+          {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
+          {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
+          {tab === 'assistant' && <AssistantPanel visitId={id} enabled={me.assistant} flush={flush} />}
+          {tab === 'notes' && (
+            <div className="card stack">
+              <label className="f">
+                Presenting complaint
+                <textarea disabled={readOnly} value={data.complaint} onChange={(e) => set({ ...data, complaint: e.target.value })} />
+              </label>
+              <label className="f">
+                Notes
+                <textarea disabled={readOnly} style={{ minHeight: 160 }} value={data.notes} onChange={(e) => set({ ...data, notes: e.target.value })} />
+              </label>
+              <p className="muted small" style={{ margin: 0 }}>
+                Free text stays in the encrypted record and is never sent to the AI assistant.
+              </p>
+            </div>
+          )}
+        </div>
+        <aside className="stack sticky" aria-live="polite">
+          {data.redFlags.length > 0 && (
+            <div className="banner bad">
+              <b>Red flags: medical assessment first</b>
+              <ul className="tight small">
+                {data.redFlags.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <HintsResult data={data} />
+          <BppvResult data={data} set={set} readOnly={readOnly} />
+        </aside>
+      </div>
+    </div>
+  );
+}

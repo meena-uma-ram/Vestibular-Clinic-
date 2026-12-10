@@ -1,0 +1,97 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api, ApiError, type Me } from './api.ts';
+import { Login } from './pages/Login.tsx';
+import { Patients } from './pages/Patients.tsx';
+import { Patient } from './pages/Patient.tsx';
+import { Visit } from './pages/Visit.tsx';
+import { Clinic } from './pages/Clinic.tsx';
+
+/** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/clinic */
+function useRoute() {
+  const [hash, setHash] = useState(location.hash || '#/patients');
+  useEffect(() => {
+    const on = () => setHash(location.hash || '#/patients');
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+  return hash.slice(1).split('/').filter(Boolean);
+}
+
+export const go = (path: string) => {
+  location.hash = path;
+};
+
+export function App() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const route = useRoute();
+  const load = useCallback(() => {
+    api
+      .get<Me>('/api/me')
+      .then(setMe)
+      .catch((e) => (e instanceof ApiError && e.status === 401 ? setMe(null) : setMe(null)));
+  }, []);
+  useEffect(load, [load]);
+
+  if (me === undefined) return <div className="center muted">Loading…</div>;
+  if (me === null) return <Login onDone={load} />;
+
+  const clinic = me.clinics.find((c) => c.id === me.clinicId);
+  const [section, id] = route;
+  let page;
+  if (section === 'patients' && id) page = <Patient id={id} me={me} />;
+  else if (section === 'visits' && id) page = <Visit id={id} me={me} />;
+  else if (section === 'clinic') page = <Clinic me={me} />;
+  else page = <Patients me={me} />;
+
+  return (
+    <div className="shell">
+      <header className="top">
+        <a className="brand" href="#/patients">
+          <span className="logo" aria-hidden>◎</span> Vestibular Clinic
+        </a>
+        <nav>
+          <a href="#/patients" className={section !== 'clinic' ? 'on' : ''}>Patients</a>
+          <a href="#/clinic" className={section === 'clinic' ? 'on' : ''}>Clinic</a>
+        </nav>
+        <div className="who">
+          {me.clinics.length > 1 ? (
+            <select
+              aria-label="Clinic"
+              value={me.clinicId}
+              onChange={async (e) => {
+                await api.post('/api/auth/switch-clinic', { clinicId: e.target.value });
+                go('/patients');
+                load();
+              }}
+            >
+              {me.clinics.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{clinic?.name}</span>
+          )}
+          {me.clinicKind === 'teaching' && <span className="tag teach">Teaching</span>}
+          <span className="muted">
+            {me.user.name} · {me.role}
+          </span>
+          <button
+            className="btn ghost"
+            onClick={async () => {
+              await api.post('/api/auth/logout');
+              setMe(null);
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </header>
+      <main className="page">{page}</main>
+      <footer className="foot muted">
+        Decision support for trained clinicians. It does not replace clinical judgement. Red flags always mean medical assessment first.
+      </footer>
+    </div>
+  );
+}

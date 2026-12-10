@@ -3,13 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "description": "Vestibular Clinic Protocol: assessment, diagnosis, treatment and follow-up platform for vestibular clinics",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "dev:api": "npm run dev -w @vcp/api",
     "dev:web": "npm run dev -w @vcp/web",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "vision-assets": "node scripts/fetch-vision-assets.mjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

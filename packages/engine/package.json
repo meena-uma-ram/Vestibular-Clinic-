@@ -1,0 +1,13 @@
+{
+  "name": "@vcp/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clinical decision engine: BPPV canal finder and treatment planner, HINTS+, questionnaires, nystagmus signal analysis",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": { "vitest": "^5.1.2", "typescript": "^7.0.2" }
+}

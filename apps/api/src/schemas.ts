@@ -1,4 +1,19 @@
 import { z } from 'zod';
+import { history as hx } from '@vcp/engine';
+
+/** Case-history answers: only known fields and option ids are accepted. */
+export const historySchema = z
+  .object(
+    Object.fromEntries(
+      (Object.keys(hx.HISTORY_OPTIONS) as hx.HistoryField[]).map((f) => {
+        const ids = hx.HISTORY_OPTIONS[f].map(([id]) => id) as [string, ...string[]];
+        const one = z.enum(ids);
+        return [f, (hx.isSingleField(f) ? one : z.array(one).max(ids.length)).optional()];
+      }),
+    ),
+  )
+  .strict();
+
 
 const dh = z
   .object({
@@ -93,7 +108,7 @@ export const vogSchema = z
 export const visitDataSchema = z
   .object({
     complaint: z.string().max(4000).default(''),
-    history: z.record(z.string(), z.unknown()).default({}),
+    history: historySchema.default({}),
     age: z.number().int().min(0).max(120).optional(),
     severeFalls: z.boolean().optional(),
     precautions: z.array(precautionSchema).max(20).default([]),

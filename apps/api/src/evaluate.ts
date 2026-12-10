@@ -1,4 +1,4 @@
-import { findCanal, flagsOf, interpretHints, hintsGate, planFor, type PositionalFindings, type TreatmentPlan } from '@vcp/engine';
+import { differential, syndrome, history as hx, findCanal, flagsOf, interpretHints, hintsGate, planFor, type PositionalFindings, type TreatmentPlan } from '@vcp/engine';
 import type { VisitData } from './schemas.ts';
 
 export interface VisitEvaluation {
@@ -11,6 +11,7 @@ export interface VisitEvaluation {
     plans: { candidate: string; plan: TreatmentPlan }[];
   };
   hints: { gate: ReturnType<typeof hintsGate>; result: ReturnType<typeof interpretHints> } | null;
+  history: { syndrome: ReturnType<typeof syndrome>; differential: ReturnType<typeof differential> };
   alerts: string[];
 }
 
@@ -24,6 +25,12 @@ export function evaluateVisit(d: VisitData): VisitEvaluation {
   const plans = d.redFlags.length ? [] : finder.working.map((c) => ({ candidate: c.id, plan: planFor(c, pf) }));
   if (finder.unexplained) alerts.push('The positional findings fit no single canal pattern: check the recordings; consider a central cause.');
   if (finder.working.some((c) => c.refer)) alerts.push('Positional findings need referral (possible central cause).');
+  const h = { ...(d.history as hx.CaseHistory), ...(d.age != null ? { age: d.age } : {}) };
+  const ddx = differential(h);
+  const syn = syndrome(h);
+  const urgent = ddx.filter((c) => c.urgent && c.score >= 4);
+  if (syn === 'red') alerts.push('History: neurological symptoms: treat as central until proven otherwise.');
+  if (urgent.length) alerts.push(`History red flag: ${urgent.map((c) => c.name).join(' / ')}. Urgent medical assessment before positional testing or maneuvers.`);
   let hints: VisitEvaluation['hints'] = null;
   if (d.hints) {
     const gate = hintsGate(d.hints.gate);
@@ -41,6 +48,7 @@ export function evaluateVisit(d: VisitData): VisitEvaluation {
       plans,
     },
     hints,
+    history: { syndrome: syn, differential: ddx },
     alerts,
   };
 }
@@ -50,6 +58,8 @@ export function summaryOf(e: VisitEvaluation) {
   return {
     dx: e.bppv.working.map((w) => w.code),
     hints: e.hints?.result.kind ?? null,
+    ddx: e.history.differential.slice(0, 3).map((c) => c.id),
+    syndrome: e.history.syndrome,
     maneuvers: e.bppv.plans.map((p) => p.plan.primary?.key).filter(Boolean),
     alert: e.alerts.length > 0,
   };

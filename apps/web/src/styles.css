@@ -114,3 +114,24 @@ canvas.trace { width: 100%; height: 180px; background: #fff; border: 1px solid v
 .kpi small { color: var(--muted); }
 .saved { font-size: 13px; color: var(--muted); }
 .error { color: var(--bad); font-size: 14px; }
+
+/* case history */
+.field.na { opacity: 0.55; }
+.field.flash { animation: flash 1.6s ease-out; border-radius: 8px; }
+@keyframes flash { 0% { background: var(--info-bg); } 100% { background: transparent; } }
+.field .hint { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.chips.red .chip[aria-pressed='true'] { background: var(--bad); border-color: var(--bad); }
+.guide { border-color: var(--brand); background: var(--info-bg); }
+.eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand); font-weight: 700; }
+.syn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.syn-b { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; opacity: 0.6; }
+.syn-b small { color: var(--muted); }
+.syn-b span { font-size: 12px; }
+.syn-b.on { opacity: 1; border-color: var(--brand); background: var(--info-bg); box-shadow: inset 3px 0 0 var(--brand); }
+ol.ddx { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; counter-reset: dx; }
+ol.ddx li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+ol.ddx li.urg { border-color: #f3b8b3; background: var(--bad-bg); }
+ol.ddx small { font-size: 12.5px; }
+ol.ddx small.against { color: var(--warn); }
+.meter { height: 5px; background: #eef2f5; border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--brand); }

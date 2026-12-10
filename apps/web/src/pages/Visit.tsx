@@ -5,6 +5,7 @@ import { BppvResult, PositionalPanel } from '../components/PositionalPanel.tsx';
 import { HintsPanel, HintsResult } from '../components/HintsPanel.tsx';
 import { VideoPanel } from '../components/VideoPanel.tsx';
 import { AssistantPanel } from '../components/AssistantPanel.tsx';
+import { HistoryPanel, HistoryResult } from '../components/HistoryPanel.tsx';
 
 interface VisitResp {
   id: string;
@@ -15,19 +16,21 @@ interface VisitResp {
   data: VisitData;
 }
 
-type Tab = 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
+type Tab = 'history' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
 const TABS: [Tab, string][] = [
+  ['history', 'Case history'],
   ['positional', 'Positional tests (BPPV)'],
   ['hints', 'Acute dizziness (HINTS+)'],
   ['video', 'Video nystagmus'],
-  ['notes', 'History & notes'],
+  ['notes', 'Notes'],
   ['assistant', 'AI assistant'],
 ];
 
 export function Visit({ id, me }: { id: string; me: Me }) {
   const [v, setV] = useState<VisitResp | null>(null);
   const [data, setData] = useState<VisitData | null>(null);
-  const [tab, setTab] = useState<Tab>('positional');
+  const [tab, setTab] = useState<Tab>('history');
+  const [focus, setFocus] = useState<string | null>(null);
   const [save, setSave] = useState<'saved' | 'saving' | 'dirty' | string>('saved');
   const base = useRef<string>('');
   const timer = useRef<number>(0);
@@ -131,16 +134,13 @@ export function Visit({ id, me }: { id: string; me: Me }) {
               </button>
             ))}
           </div>
+          {tab === 'history' && <HistoryPanel data={data} set={set} readOnly={readOnly} focus={focus} />}
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'assistant' && <AssistantPanel visitId={id} enabled={me.assistant} flush={flush} />}
           {tab === 'notes' && (
             <div className="card stack">
-              <label className="f">
-                Presenting complaint
-                <textarea disabled={readOnly} value={data.complaint} onChange={(e) => set({ ...data, complaint: e.target.value })} />
-              </label>
               <label className="f">
                 Notes
                 <textarea disabled={readOnly} style={{ minHeight: 160 }} value={data.notes} onChange={(e) => set({ ...data, notes: e.target.value })} />
@@ -162,8 +162,21 @@ export function Visit({ id, me }: { id: string; me: Me }) {
               </ul>
             </div>
           )}
-          <HintsResult data={data} />
-          <BppvResult data={data} set={set} readOnly={readOnly} />
+          {tab === 'history' ? (
+            <HistoryResult
+              data={data}
+              onAsk={(f) => {
+                setFocus(null);
+                requestAnimationFrame(() => setFocus(f));
+              }}
+              onOpenPositional={() => setTab('positional')}
+            />
+          ) : (
+            <>
+              <HintsResult data={data} />
+              <BppvResult data={data} set={set} readOnly={readOnly} />
+            </>
+          )}
         </aside>
       </div>
     </div>

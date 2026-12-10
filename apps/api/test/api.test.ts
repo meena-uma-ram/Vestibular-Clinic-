@@ -105,7 +105,7 @@ describe('API', () => {
     expect(e.bppv.working[0].id).toBe('pccaR');
     expect(e.bppv.plans[0].plan.primary.key).toBe('semont');
     const s = (await db.query('select summary from visits where id = $1', [visitId])).rows[0].summary;
-    expect(s).toEqual({ dx: ['pc-BPPV (R)'], hints: null, maneuvers: ['semont'], alert: false });
+    expect(s).toEqual({ dx: ['pc-BPPV (R)'], hints: null, maneuvers: ['semont'], alert: false, ddx: [], syndrome: null });
   });
 
   it('rejects malformed findings', async () => {

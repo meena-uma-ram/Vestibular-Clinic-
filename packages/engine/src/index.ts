@@ -16,3 +16,5 @@ export * as proforma from './proforma.ts';
 export * as plan from './plan.ts';
 export { carePlan } from './plan.ts';
 export type { PlanInput, RehabState, Referral, Recommendation, RehabProgram } from './plan.ts';
+export * as report from './report.ts';
+export type { ReportDoc, ReportLevel, ReportContext, ReportInput } from './report.ts';

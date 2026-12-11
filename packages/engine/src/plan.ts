@@ -813,7 +813,7 @@ export function recommendations(p: PlanInput, ev: VisitEvaluation): Recommendati
   if (['classic', 'delayed', 'initial'].includes(r.au.bp ?? '')) add('bp', 'Medical', 'Orthostatic blood-pressure drop recorded: GP review of medicines and hydration.');
   if (r.has('meds', 'suppressants') && (p.history.course === 'chronic' || r.bppv.length)) add('supp', 'Medical', 'Review long-term vestibular suppressants with the doctor: they can slow recovery.');
   // safety
-  if (r.has('syncS', 'loc') || r.has('neuro', 'drop') || r.top(3).some((x) => ['vm', 'md', 'vp'].includes(x)))
+  if (r.has('syncS', 'loc') || r.has('neuro', 'drop') || ['vm', 'md', 'vp'].some((x) => r.top(3).includes(x) && r.sc(x) >= 6))
     add('drive', 'Safety', 'Advise against driving and work at heights while attacks or blackouts are uncontrolled (follow local regulations).');
   if (r.top(3).some((x) => x === 'plf' || x === 'scds')) add('pressure', 'Safety', 'Avoid straining, heavy lifting and forceful nose-blowing until reviewed by ENT.');
   // lifestyle

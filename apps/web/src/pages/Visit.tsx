@@ -119,6 +119,15 @@ export function Visit({ id, me }: { id: string; me: Me }) {
           <span className="saved" role="status">
             {v.status === 'signed' ? 'Signed: read-only' : save === 'saved' ? 'All changes saved' : save === 'saving' ? 'Saving…' : save === 'dirty' ? 'Editing…' : <span className="error">{save}</span>}
           </span>
+          <button
+            className="btn ghost"
+            onClick={async () => {
+              await flush();
+              location.hash = `#/visits/${id}/report`;
+            }}
+          >
+            Report &amp; letter
+          </button>
           {v.status === 'open' && me.role !== 'student' && (
             <button
               className="btn"

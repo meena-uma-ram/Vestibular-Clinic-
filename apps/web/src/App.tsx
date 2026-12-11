@@ -5,8 +5,9 @@ import { Patients } from './pages/Patients.tsx';
 import { Patient } from './pages/Patient.tsx';
 import { Visit } from './pages/Visit.tsx';
 import { Clinic } from './pages/Clinic.tsx';
+import { Report } from './pages/Report.tsx';
 
-/** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/clinic */
+/** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/visits/:id/report, #/clinic */
 function useRoute() {
   const [hash, setHash] = useState(location.hash || '#/patients');
   useEffect(() => {
@@ -36,9 +37,10 @@ export function App() {
   if (me === null) return <Login onDone={load} />;
 
   const clinic = me.clinics.find((c) => c.id === me.clinicId);
-  const [section, id] = route;
+  const [section, id, sub] = route;
   let page;
   if (section === 'patients' && id) page = <Patient id={id} me={me} />;
+  else if (section === 'visits' && id && sub === 'report') page = <Report id={id} />;
   else if (section === 'visits' && id) page = <Visit id={id} me={me} />;
   else if (section === 'clinic') page = <Clinic me={me} />;
   else page = <Patients me={me} />;
@@ -89,7 +91,7 @@ export function App() {
         </div>
       </header>
       <main className="page">{page}</main>
-      <footer className="foot muted">
+      <footer className="foot muted noprint">
         Decision support for trained clinicians. It does not replace clinical judgement. Red flags always mean medical assessment first.
       </footer>
     </div>

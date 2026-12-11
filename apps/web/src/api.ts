@@ -28,7 +28,8 @@ export const api = {
 };
 
 export interface Me {
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; profile?: { qualification?: string; regNo?: string } };
+  clinicProfile?: { address?: string; phone?: string };
   clinicId: string;
   role: 'admin' | 'clinician' | 'student';
   clinicKind: 'clinical' | 'teaching';

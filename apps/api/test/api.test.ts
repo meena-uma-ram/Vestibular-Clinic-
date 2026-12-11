@@ -136,6 +136,21 @@ describe('API', () => {
     expect(r.statusCode).toBe(409);
   });
 
+  it('gives a report its letterhead, patient identity and signing clinician', async () => {
+    expect((await app.inject({ method: 'PUT', url: '/api/clinic/profile', ...as(a.cookie), payload: { address: '1 Road', phone: '0100' } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'PUT', url: '/api/me/profile', ...as(a.cookie), payload: { qualification: 'Audiologist', regNo: 'R9' } })).statusCode).toBe(200);
+    const r = await app.inject({ method: 'GET', url: `/api/visits/${visitId}/report-context`, ...as(a.cookie) });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({
+      clinic: { name: 'Clinic A', address: '1 Road', phone: '0100' },
+      clinician: { name: 'alice', qualification: 'Audiologist', regNo: 'R9' },
+      signed: true,
+    });
+    expect(r.json().patient.name).toBeTruthy();
+    expect((await app.inject({ method: 'GET', url: `/api/visits/${visitId}/report-context`, ...as(b.cookie) })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'PUT', url: '/api/clinic/profile', ...as(a.cookie), payload: { logo: 'x' } })).statusCode).toBe(400);
+  });
+
   it('scores DHI on the server and reports meaningful change', async () => {
     const all = (v: 'yes' | 'sometimes' | 'no', n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1), v]));
     const r1 = await app.inject({ method: 'POST', url: `/api/patients/${patientId}/outcomes`, ...as(a.cookie), payload: { measure: 'DHI', takenOn: '2026-11-01', answers: all('yes', 15) } });
@@ -163,7 +178,7 @@ describe('API', () => {
   it('records an audit trail of patient access, visible to admins only', async () => {
     const r = await app.inject({ method: 'GET', url: '/api/clinic/audit', ...as(a.cookie) });
     const actions = r.json().map((x: { action: string }) => x.action);
-    expect(actions).toEqual(expect.arrayContaining(['patient.create', 'patient.read', 'visit.create', 'visit.update', 'visit.sign', 'outcome.create']));
+    expect(actions).toEqual(expect.arrayContaining(['patient.create', 'patient.read', 'visit.create', 'visit.update', 'visit.sign', 'visit.report', 'outcome.create']));
   });
 
   it('requires JSON for state-changing requests', async () => {

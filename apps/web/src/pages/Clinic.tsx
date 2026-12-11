@@ -69,6 +69,28 @@ export function Clinic({ me }: { me: Me }) {
           </div>
         </div>
       )}
+      <div className="grid2">
+        <ProfileForm
+          title="Your details for reports"
+          fields={[
+            ['qualification', 'Qualification / role', 'e.g. Audiologist, MSc'],
+            ['regNo', 'Registration number', ''],
+          ]}
+          initial={me.user.profile ?? {}}
+          url="/api/me/profile"
+        />
+        {admin && (
+          <ProfileForm
+            title="Clinic letterhead"
+            fields={[
+              ['address', 'Address', ''],
+              ['phone', 'Phone', ''],
+            ]}
+            initial={me.clinicProfile ?? {}}
+            url="/api/clinic/profile"
+          />
+        )}
+      </div>
       {admin && (
         <div className="card stack">
           <h2>Team</h2>
@@ -148,5 +170,37 @@ export function Clinic({ me }: { me: Me }) {
         </div>
       )}
     </div>
+  );
+}
+
+function ProfileForm({ title, fields, initial, url }: { title: string; fields: [string, string, string][]; initial: Record<string, string | undefined>; url: string }) {
+  const [msg, setMsg] = useState('');
+  return (
+    <form
+      className="card stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+        const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, v.trim()]));
+        try {
+          await api.put(url, body);
+          setMsg('Saved');
+        } catch (x) {
+          setMsg(x instanceof ApiError ? x.message : 'Failed');
+        }
+      }}
+    >
+      <h3 style={{ margin: 0 }}>{title}</h3>
+      {fields.map(([k, l, ph]) => (
+        <label key={k} className="field">
+          <span>{l}</span>
+          <input name={k} defaultValue={initial[k] ?? ''} placeholder={ph} maxLength={k === 'address' ? 300 : 120} />
+        </label>
+      ))}
+      <div className="row">
+        <button className="btn">Save</button>
+        {msg && <span className="small muted" role="status">{msg}</span>}
+      </div>
+    </form>
   );
 }

@@ -11,6 +11,9 @@ import { evaluateVisit, summaryOf } from './evaluate.ts';
 import { TEACHING_CASES } from './teaching.ts';
 import { AssistantError } from './assistant.ts';
 
+type Profile = { qualification?: string; regNo?: string };
+type ClinicProfile = { address?: string; phone?: string };
+
 export type Role = 'admin' | 'clinician' | 'student';
 export interface Ctx {
   userId: string;
@@ -186,7 +189,8 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
         [ctx.userId],
       )
     ).rows;
-    return { user: { id: ctx.userId, ...u }, clinicId: ctx.clinicId, role: ctx.role, clinicKind: ctx.clinicKind, clinics, assistant: !!assistant };
+    const prof = (await db.query<{ up: Profile; cp: ClinicProfile }>('select u.profile up, c.profile cp from users u, clinics c where u.id = $1 and c.id = $2', [ctx.userId, ctx.clinicId])).rows[0]!;
+    return { user: { id: ctx.userId, ...u, profile: prof.up }, clinicId: ctx.clinicId, clinicProfile: prof.cp, role: ctx.role, clinicKind: ctx.clinicKind, clinics, assistant: !!assistant };
   });
 
   app.post('/api/auth/switch-clinic', async (req, reply) => {
@@ -200,6 +204,24 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
   });
 
   // ---------------------------------------------------------------- clinic administration
+  const profileSchema = z.object({ qualification: z.string().max(120).optional(), regNo: z.string().max(60).optional() }).strict();
+  const clinicProfileSchema = z.object({ address: z.string().max(300).optional(), phone: z.string().max(60).optional() }).strict();
+  app.put('/api/me/profile', async (req) => {
+    const ctx = await auth(req);
+    const b = profileSchema.parse(req.body);
+    await db.query('update users set profile = $1 where id = $2', [b, ctx.userId]);
+    await audit(ctx, 'user.profile', 'user', ctx.userId, req.ip);
+    return { ok: true };
+  });
+  app.put('/api/clinic/profile', async (req) => {
+    const ctx = await auth(req);
+    can.admin(ctx);
+    const b = clinicProfileSchema.parse(req.body);
+    await db.query('update clinics set profile = $1 where id = $2', [b, ctx.clinicId]);
+    await audit(ctx, 'clinic.profile', 'clinic', ctx.clinicId, req.ip);
+    return { ok: true };
+  });
+
   app.get('/api/clinic/members', async (req) => {
     const ctx = await auth(req);
     can.admin(ctx);
@@ -380,6 +402,31 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     return { ...v, evaluation: evaluateVisit(v.data) };
   });
 
+  /** Everything a report needs besides the visit: letterhead, patient identity and the signing clinician. */
+  app.get('/api/visits/:id/report-context', async (req) => {
+    const ctx = await auth(req);
+    const { id } = uuidParam.parse(req.params);
+    const v = await loadVisit(ctx, id);
+    const p = await loadPatient(ctx, v.patientId);
+    const r = (
+      await db.query<{ cname: string; cprofile: ClinicProfile; uname: string | null; uprofile: Profile | null; signed_at: Date | null }>(
+        `select c.name cname, c.profile cprofile, u.name uname, u.profile uprofile, v.signed_at
+           from visits v join clinics c on c.id = v.clinic_id left join users u on u.id = coalesce(v.signed_by, v.clinician_id)
+          where v.id = $1 and v.clinic_id = $2`,
+        [id, ctx.clinicId],
+      )
+    ).rows[0]!;
+    await audit(ctx, 'visit.report', 'visit', id, req.ip);
+    return {
+      clinic: { name: r.cname, ...r.cprofile },
+      clinician: { name: r.uname ?? '', ...(r.uprofile ?? {}) },
+      patient: { name: p.identity.name, dob: p.identity.dob, mrn: p.identity.mrn, sex: p.identity.sex },
+      visitDate: v.date,
+      signed: v.status === 'signed',
+      signedAt: r.signed_at,
+    };
+  });
+
   app.put('/api/visits/:id', async (req) => {
     const ctx = await auth(req);
     can.write(ctx);
@@ -402,7 +449,11 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     const ctx = await auth(req);
     can.write(ctx);
     const { id } = uuidParam.parse(req.params);
-    const r = await db.query("update visits set status = 'signed', updated_at = now() where id = $1 and clinic_id = $2 and status = 'open'", [id, ctx.clinicId]);
+    const r = await db.query("update visits set status = 'signed', signed_by = $3, signed_at = now(), updated_at = now() where id = $1 and clinic_id = $2 and status = 'open'", [
+      id,
+      ctx.clinicId,
+      ctx.userId,
+    ]);
     if (!r.rowCount) throw new HttpError(409, 'Visit not found or already signed');
     await audit(ctx, 'visit.sign', 'visit', id, req.ip);
     return { ok: true };

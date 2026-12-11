@@ -10,6 +10,8 @@ export interface Config {
   sessionHours: number;
   /** sign out after this many minutes without activity */
   idleMinutes: number;
+  /** built web app to serve (apps/web/dist); unset = API only */
+  webDist: string | undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -45,5 +47,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
     sessionHours: Number(env.SESSION_HOURS ?? 12),
     idleMinutes: Number(env.IDLE_MINUTES ?? 30),
+    webDist: env.WEB_DIST || undefined,
   };
 }

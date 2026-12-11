@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Me } from './api.ts';
 import { Login } from './pages/Login.tsx';
 import { Patients } from './pages/Patients.tsx';
@@ -6,10 +6,14 @@ import { Patient } from './pages/Patient.tsx';
 import { Visit } from './pages/Visit.tsx';
 import { Clinic } from './pages/Clinic.tsx';
 import { Report } from './pages/Report.tsx';
-import { Learn } from './pages/Learn.tsx';
-import { PatientApp, takeToken } from './pages/PatientApp.tsx';
-import { Account, MfaSetup } from './pages/Account.tsx';
+import { takeToken } from './patientToken.ts';
 import { ResetPassword } from './pages/ResetPassword.tsx';
+
+const Learn = lazy(() => import('./pages/Learn.tsx').then((m) => ({ default: m.Learn })));
+const PatientApp = lazy(() => import('./pages/PatientApp.tsx').then((m) => ({ default: m.PatientApp })));
+const Account = lazy(() => import('./pages/Account.tsx').then((m) => ({ default: m.Account })));
+const MfaSetup = lazy(() => import('./pages/Account.tsx').then((m) => ({ default: m.MfaSetup })));
+const loading = <div className="center muted">Loading…</div>;
 
 /** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/visits/:id/report, #/clinic */
 function useRoute() {
@@ -30,7 +34,11 @@ export function App() {
   const route = useRoute();
   if (route[0] === 'p') {
     takeToken(route[1]);
-    return <PatientApp />;
+    return (
+      <Suspense fallback={loading}>
+        <PatientApp />
+      </Suspense>
+    );
   }
   if (route[0] === 'reset' && route[1]) return <ResetPassword token={route[1]} />;
   return <ClinicApp route={route} />;
@@ -66,7 +74,9 @@ function ClinicApp({ route }: { route: string[] }) {
               {me.clinics.find((c) => c.id === me.clinicId)?.name} requires a code from your phone at every sign-in, to protect patient records.
             </p>
           </div>
-          <MfaSetup onDone={load} />
+          <Suspense fallback={<div className="muted">Loading…</div>}>
+            <MfaSetup onDone={load} />
+          </Suspense>
           <button className="btn ghost small" onClick={signOut}>Sign out</button>
         </div>
       </div>
@@ -124,7 +134,9 @@ function ClinicApp({ route }: { route: string[] }) {
           </button>
         </div>
       </header>
-      <main className="page">{page}</main>
+      <main className="page">
+        <Suspense fallback={<div className="muted">Loading…</div>}>{page}</Suspense>
+      </main>
       <footer className="foot muted noprint">
         Decision support for trained clinicians. It does not replace clinical judgement. Red flags always mean medical assessment first.
       </footer>

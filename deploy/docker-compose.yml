@@ -1,0 +1,69 @@
+# Vestibular Clinic: Postgres, the app, HTTPS (Caddy) and daily encrypted backups.
+#
+#   cp deploy/.env.example deploy/.env       # fill in every value
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#
+# The app connects as `vcp_app`, a role without superuser or BYPASSRLS, so row-level security
+# is enforced. Migrations and backups use the owner role.
+name: vestibular-clinic
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vcp
+      POSTGRES_USER: vcp_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vcp_owner -d vcp"]
+      interval: 10s
+      retries: 10
+
+  app:
+    build: { context: .., dockerfile: Dockerfile }
+    image: vestibular-clinic
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://vcp_app:${APP_DB_PASSWORD}@db:5432/vcp
+      MIGRATION_DATABASE_URL: postgres://vcp_owner:${POSTGRES_PASSWORD}@db:5432/vcp
+      MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SESSION_HOURS: ${SESSION_HOURS:-12}
+      IDLE_MINUTES: ${IDLE_MINUTES:-30}
+    expose: ["8787"]
+
+  https:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  backup:
+    image: vestibular-clinic
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgres://vcp_owner:${POSTGRES_PASSWORD}@db:5432/vcp
+      BACKUP_KEY: ${BACKUP_KEY:?set BACKUP_KEY}
+      BACKUP_DIR: /backups
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-35}
+    volumes:
+      - ${BACKUP_PATH:-./backups}:/backups
+    # one verified backup a day; copy BACKUP_PATH off this server (another site or provider)
+    entrypoint: ["sh", "-c", "while true; do npx tsx src/backup-cli.ts || echo 'BACKUP FAILED'; sleep 86400; done"]
+
+volumes:
+  pgdata:
+  caddy:

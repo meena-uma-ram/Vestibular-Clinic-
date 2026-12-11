@@ -1,5 +1,8 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
+import staticFiles from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { scoreAbc, scoreDhi, outcomeChange, DHI_MCID, type DhiAnswer } from '@vcp/engine';
@@ -37,6 +40,26 @@ declare module 'fastify' {
 }
 
 const COOKIE = 'vcp_session';
+
+/**
+ * Everything is served from this origin: no third-party scripts, styles, fonts or calls.
+ * wasm-unsafe-eval lets the eye tracker (MediaPipe WebAssembly) run; inline styles are
+ * React style attributes; blob: and data: cover the camera preview, QR codes and downloads.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 
 export class HttpError extends Error {
   constructor(
@@ -77,6 +100,10 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('X-Frame-Options', 'DENY');
+    reply.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Content-Security-Policy', CSP);
+    if (config.production) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
   });
   // state-changing requests must be JSON: a cross-site form cannot send that without a CORS preflight
@@ -162,7 +189,14 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
   const throttleKey = (email: string, ip: string) => `${email.toLowerCase()}|${ip}`;
 
   // ---------------------------------------------------------------- auth routes
-  app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/health', async (_req, reply) => {
+    try {
+      await pool.query('select 1');
+      return { ok: true };
+    } catch {
+      return reply.status(503).send({ ok: false });
+    }
+  });
 
   app.post('/api/auth/register-clinic', async (req, reply) => {
     if (!config.allowSignup) throw new HttpError(403, 'Sign-up is closed. Ask a clinic administrator to add you.');
@@ -672,6 +706,25 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
   registerSecurity(app, { db, vault, config, auth, audit, can, cookie: COOKIE, httpError: (s, m, c) => new HttpError(s, m, c) });
   registerDataOps(app, { db, vault, auth, audit, can, cookie: COOKIE, httpError: (s, m, c) => new HttpError(s, m, c) });
   registerHome(app, { db, vault, auth, audit, canWrite: can.write, loadPatient, loadVisit, httpError: (s, m) => new HttpError(s, m) });
+
+  // ---------------------------------------------------------------- the web app (production)
+  if (config.webDist) {
+    const root = resolve(config.webDist);
+    if (!existsSync(resolve(root, 'index.html'))) throw new Error(`WEB_DIST has no index.html: ${root}`);
+    await app.register(staticFiles, {
+      root,
+      wildcard: false,
+      index: ['index.html'],
+      setHeaders: (res, path) => {
+        // hashed build assets never change; everything else is revalidated
+        res.header('Cache-Control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.header('Cache-Control', 'no-cache').sendFile('index.html');
+      return reply.status(404).send({ error: 'Not found' });
+    });
+  }
 
   return app;
 }

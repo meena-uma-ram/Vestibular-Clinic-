@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ABC_ITEMS, DHI_ITEMS, type DhiAnswer } from '@vcp/engine';
+import { KEY } from '../patientToken.ts';
 
 // The patient's own app: opened from the private link the clinic shares (#/p/<token>).
 // The token is kept on this device only and sent as a bearer token, never in URLs.
-const KEY = 'vcp_patient_token';
 
 interface Exercise {
   key: string;
@@ -47,12 +47,6 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 
 /** Called by the router with the token from the link; stores it and removes it from the address bar. */
-export function takeToken(token: string | undefined) {
-  if (token && /^[A-Za-z0-9_-]{20,100}$/.test(token)) {
-    localStorage.setItem(KEY, token);
-    history.replaceState(null, '', '#/p');
-  }
-}
 
 function useInstall() {
   useEffect(() => {

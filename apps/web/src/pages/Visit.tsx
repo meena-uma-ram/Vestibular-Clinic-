@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense, lazy } from 'react';
 import { evaluateVisit } from '@vcp/engine';
 import { api, ApiError, type Me } from '../api.ts';
 import type { VisitData } from '../visitTypes.ts';
 import { BppvResult, PositionalPanel } from '../components/PositionalPanel.tsx';
 import { HintsPanel, HintsResult } from '../components/HintsPanel.tsx';
-import { VideoPanel } from '../components/VideoPanel.tsx';
 import { AssistantPanel } from '../components/AssistantPanel.tsx';
 import { HistoryPanel, HistoryResult } from '../components/HistoryPanel.tsx';
 import { TestsPanel, TestsResult } from '../components/TestsPanel.tsx';
 import { ProformaPanel, ProformaResult } from '../components/ProformaPanel.tsx';
 import { PlanPanel, PlanResult } from '../components/PlanPanel.tsx';
+
+const VideoPanel = lazy(() => import('../components/VideoPanel.tsx').then((m) => ({ default: m.VideoPanel })));
 
 interface VisitResp {
   id: string;
@@ -158,7 +159,11 @@ export function Visit({ id, me }: { id: string; me: Me }) {
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'plan' && <PlanPanel visitId={id} data={data} set={set} readOnly={readOnly} ev={ev} />}
-          {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
+          {tab === 'video' && (
+            <Suspense fallback={<div className="muted">Loading eye tracker…</div>}>
+              <VideoPanel data={data} set={set} readOnly={readOnly} />
+            </Suspense>
+          )}
           {tab === 'assistant' && <AssistantPanel visitId={id} enabled={me.assistant} flush={flush} />}
           {tab === 'notes' && (
             <div className="card stack">

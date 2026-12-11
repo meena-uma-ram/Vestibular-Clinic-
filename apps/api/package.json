@@ -16,6 +16,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
     "@fastify/cookie": "^11.1.5",
+    "@fastify/static": "^11.0.0",
     "@vcp/engine": "*",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",

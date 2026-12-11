@@ -10,6 +10,7 @@ It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision 
 
 | Area | What you get |
 |---|---|
+| **Guided workflow** | The default visit layout. Triage (age, red flags, pattern, timing, triggers) places the patient in a syndrome, and only the steps that pattern needs are shown: positional tests for triggered episodes, HINTS+ for acute continuous vertigo, an urgent step for neurological red flags, one key question at a time for episodic and chronic dizziness, and only the test areas the likely conditions ask for. Everything else stays one click away under **Full form**. |
 | **BPPV canal finder** | Records each positional test; narrows to canal × side × mechanism (posterior, lateral geotropic / apogeotropic, anterior, multi-canal, central warning patterns); shows the most useful next test. |
 | **Treatment planner** | Chooses the maneuver from the canal and the patient's precautions (neck, mobility, pregnancy, vascular…), with alternatives, what to avoid and modifications. |
 | **HINTS+** | Gate (is HINTS valid here?) and interpretation following GRACE-3, including gait grading and the "no nystagmus" trap. |
@@ -70,6 +71,16 @@ npm run dev:web
 
 Open http://localhost:5173, choose **Create a clinic**, and pick **Teaching** to try it with synthetic cases.
 
+## Standalone file
+
+[`standalone/Vestibular_Clinic_Guided.html`](standalone/Vestibular_Clinic_Guided.html) is the guided assessment as one HTML file: open it in any browser, no server or internet needed. It uses the same clinical engine and produces the clinical report and patient letter. Nothing is saved: closing the page clears it, so print or copy the report first. It has no patient records, video analysis, AI assistant or home program; those need the full app.
+
+Rebuild it after changing the engine or the workflow:
+
+```bash
+npm run build:standalone -w @vcp/web
+```
+
 ## Deploy
 
 `deploy/` runs the database, the app, HTTPS and daily encrypted backups with Docker Compose. The app connects as a restricted database role, so row-level security applies.
@@ -92,7 +103,7 @@ The compose file has not yet been run under Docker; its steps were checked one b
 npm test
 ```
 
-- `packages/engine`: 136 tests, including the standard clinical cases and synthetic nystagmus recordings.
+- `packages/engine`: 146 tests, including the guided workflow across every combination of triage answers, the standard clinical cases and synthetic nystagmus recordings.
 - `apps/api`: 61 tests against a real Postgres: clinic separation, row-level security (run as a restricted role), encryption and tamper detection, two-step sign-in, passwords and sessions, roles, signed-visit locking, outcomes, home programs, export, erasure, key rotation, backup and restore, audit trail, AI payload de-identification. Set `TEST_DATABASE_URL` (default `postgres://vcp@localhost:54329/vcp_test`); the tests **drop and recreate** their test databases.
 - **Validation**: `npm run validate -w @vcp/engine` runs the 34 written cases in `packages/engine/validation/cases`; add `-- --report` to rewrite [docs/validation/report.md](docs/validation/report.md).
 - **Accessibility**: `npm run a11y` checks the app's screens with axe-core against WCAG 2.1 A/AA (needs the dev servers running).

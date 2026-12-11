@@ -3,7 +3,7 @@ import { carePlan, plan as px, type VisitEvaluation } from '@vcp/engine';
 import type { VisitData } from '../visitTypes.ts';
 import { ShareProgram } from './HomeProgram.tsx';
 
-type Props = { visitId: string; data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation };
+type Props = { visitId?: string; data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation };
 
 const LEVEL = { bad: 'bad', warn: 'warn', info: '', ok: 'ok' } as const;
 
@@ -112,7 +112,7 @@ export function PlanPanel({ visitId, data, set, readOnly, ev }: Props) {
         ))}
       </section>
 
-      <ShareProgram visitId={visitId} exercises={cp.rehab.exercises.length} readOnly={readOnly} />
+      {visitId && <ShareProgram visitId={visitId} exercises={cp.rehab.exercises.length} readOnly={readOnly} />}
 
       <section className="card">
         <h3>Review</h3>
@@ -182,13 +182,27 @@ function MsqCard({ data, setRehab, readOnly, msq }: { data: VisitData; setRehab:
   );
 }
 
-export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation }) {
+/** compact: each section folds to one line with a count (the guided summary). */
+export function PlanResult({ data, ev, compact = false }: { data: VisitData; ev: VisitEvaluation; compact?: boolean }) {
   const cp = useMemo(() => carePlan(data, ev), [data, ev]);
   const top = ev.history.differential.slice(0, 3).filter((c) => px.MANAGEMENT[c.id]);
+  const Section = ({ title, count, open, children }: { title: string; count: number; open?: boolean; children: React.ReactNode }) =>
+    compact ? (
+      <details className="fold" open={open}>
+        <summary>
+          <b>{title}</b> <span className="muted small">{count || 'none'}</span>
+        </summary>
+        {children}
+      </details>
+    ) : (
+      <div className="card">
+        <h3>{title}</h3>
+        {children}
+      </div>
+    );
   return (
     <>
-      <div className="card">
-        <h3>Refer to</h3>
+      <Section title="Refer to" count={cp.referrals.length} open={cp.referrals.some((r) => px.URGENCY[r.urgency].level === 'bad')}>
         {cp.referrals.length === 0 ? (
           <p className="muted small" style={{ margin: 0 }}>
             No referral indicated by the information so far.
@@ -206,10 +220,9 @@ export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation 
             ))}
           </div>
         )}
-      </div>
+      </Section>
       {cp.rehab.cautions.length > 2 && (
-        <div className="card">
-          <h3>Rehabilitation cautions</h3>
+        <Section title="Rehabilitation cautions" count={cp.rehab.cautions.length}>
           <ul className="tight small">
             {cp.rehab.cautions.map((c) => (
               <li key={c.text} className={c.level === 'info' ? '' : c.level}>
@@ -217,10 +230,9 @@ export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation 
               </li>
             ))}
           </ul>
-        </div>
+        </Section>
       )}
-      <div className="card">
-        <h3>Recommendations</h3>
+      <Section title="Recommendations" count={cp.recommendations.length}>
         {px.REC_GROUPS.filter((g) => cp.recommendations.some((r) => r.group === g)).map((g) => (
           <div key={g} style={{ marginBottom: 6 }}>
             <span className="eyebrow">{g}</span>
@@ -233,10 +245,9 @@ export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation 
             </ul>
           </div>
         ))}
-      </div>
+      </Section>
       {cp.rehab.measures.length > 0 && (
-        <div className="card">
-          <h3>Outcome measures</h3>
+        <Section title="Outcome measures" count={cp.rehab.measures.length}>
           <p className="muted small" style={{ marginTop: 0 }}>Record at baseline; re-test at 4–6 weeks.</p>
           <ul className="tight small">
             {cp.rehab.measures.map((m) => (
@@ -245,11 +256,10 @@ export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation 
               </li>
             ))}
           </ul>
-        </div>
+        </Section>
       )}
       {top.length > 0 && (
-        <div className="card">
-          <h3>Management</h3>
+        <Section title="Management" count={top.length}>
           <ul className="tight small">
             {top.map((c) => (
               <li key={c.id}>
@@ -257,7 +267,7 @@ export function PlanResult({ data, ev }: { data: VisitData; ev: VisitEvaluation 
               </li>
             ))}
           </ul>
-        </div>
+        </Section>
       )}
     </>
   );

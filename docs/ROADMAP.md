@@ -42,10 +42,12 @@ Engineering groundwork (done):
 - [x] Envelope encryption with per-clinic data keys; master and data key rotation
 - [x] Encrypted, verified backups with restore; retention review; patient and clinic export; erasure; closing a clinic
 - [x] Deployment kit: Docker image, compose file with HTTPS (Caddy), restricted database role, daily backups, strict security headers
-- [x] Accessibility: automated WCAG 2.1 A/AA check on 27 screens with no violations; focus ring, skip link, reduced motion
+- [x] Accessibility: automated WCAG 2.1 A/AA check on 34 screens with no violations; focus ring, skip link, reduced motion
 - [x] Validation kit: 34 written cases with expected answers, a runner and a report ([docs/validation](validation/README.md))
 - [x] Regulatory groundwork: intended purpose, classification analysis, risk file, software lifecycle, data protection, third-party software list ([docs/regulatory](regulatory/README.md))
 - [x] Patient name, age, date of birth and record number shown on the visit page (wrong-patient risk)
+- [x] Guided workflow as the default visit layout, with the full form one click away
+- [x] Standalone single-file version of the guided assessment (no server, nothing saved)
 
 Still needed before routine use with real patients outside a pilot. Most of these need people or decisions rather than code:
 

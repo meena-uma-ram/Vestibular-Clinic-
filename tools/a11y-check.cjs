@@ -43,6 +43,17 @@ async function scan(page, name) {
   await p.waitForSelector('text=Visits');
   await scan(p, 'Patient');
   await p.click('table.list tbody tr >> nth=0');
+  // guided layout (the default): every step of the workflow
+  await p.waitForSelector('.stepper');
+  const steps = await p.locator('.stepper .step').allInnerTexts();
+  for (let i = 0; i < steps.length; i++) {
+    await p.locator('.stepper .step').nth(i).click();
+    await scan(p, `Guided: ${steps[i].replace(/^[✓\d]+/, '').trim()}`);
+  }
+  await p.locator('.folds details').first().evaluate((d) => (d.open = true));
+  await scan(p, 'Guided: summary sections open');
+  // full form: every tab
+  await p.click('.mode-switch button:has-text("Full form")');
   await p.waitForSelector('button[role=tab]');
   const tabs = await p.locator('button[role=tab]').allInnerTexts();
   for (let i = 0; i < tabs.length; i++) {
@@ -90,6 +101,14 @@ async function scan(page, name) {
     }
   } else console.log('- patient app skipped (no exercises to share)');
 
+  // standalone guided file, opened from disk
+  const file = require('node:path').join(__dirname, '../standalone/Vestibular_Clinic_Guided.html');
+  if (require('node:fs').existsSync(file)) {
+    const sp = await ctx.newPage();
+    await sp.goto('file://' + file);
+    await sp.waitForSelector('.stepper');
+    await scan(sp, 'Standalone: triage');
+  }
   await b.close();
   const bad = results.filter((r) => r.violations.length);
   if (bad.length) {

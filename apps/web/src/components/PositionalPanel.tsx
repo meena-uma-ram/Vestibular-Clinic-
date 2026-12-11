@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PRECAUTIONS, TESTS, flagsOf, findCanal, planFor, visibleFields, type Candidate, type FinderResult, type PositionalFindings, type TestKey, type TreatmentPlan } from '@vcp/engine';
 import { Chips, MultiChips } from './Chips.tsx';
 import { RED_FLAGS, type VisitData } from '../visitTypes.ts';
@@ -5,15 +6,22 @@ import { RED_FLAGS, type VisitData } from '../visitTypes.ts';
 const canalClass = (c: Candidate) => (c.refer ? 'refer' : c.canal);
 
 export function evaluateBppv(d: VisitData) {
-  const pf = { precautions: d.precautions, ...(d.age != null ? { age: d.age } : {}), ...(d.severeFalls ? { severeFalls: true } : {}) };
+  const pf = {
+    precautions: d.precautions,
+    ...(d.age != null ? { age: d.age } : {}),
+    ...(d.severeFalls ? { severeFalls: true } : {}),
+  };
   const flags = flagsOf(pf);
   const finder = findCanal(d.positional, { neck: flags.neck }, d.chosenCandidate);
   const plans = d.redFlags.length ? [] : finder.working.map((c) => ({ c, plan: planFor(c, pf) }));
   return { flags, finder, plans };
 }
 
-export function PositionalPanel({ data, set, readOnly }: { data: VisitData; set: (d: VisitData) => void; readOnly: boolean }) {
+/** compact: the guided workflow's version: age comes from triage, the safety screen folds away, and only
+ *  the tests done so far plus the most useful next one are shown until the clinician asks for all. */
+export function PositionalPanel({ data, set, readOnly, compact = false }: { data: VisitData; set: (d: VisitData) => void; readOnly: boolean; compact?: boolean }) {
   const { flags, finder } = evaluateBppv(data);
+  const [all, setAll] = useState(!compact);
   const f = data.positional;
   const setF = (p: PositionalFindings) => set({ ...data, positional: p });
   const order = flags.neck ? TESTS.filter((t) => t.key !== 'dhR' && t.key !== 'dhL') : TESTS;
@@ -21,24 +29,26 @@ export function PositionalPanel({ data, set, readOnly }: { data: VisitData; set:
 
   return (
     <div className="stack">
-      <div className="card">
-        <h3>Safety screen</h3>
-        <div className="field">
-          <span>Age</span>
-          <input
-            type="number"
-            min={0}
-            max={120}
-            disabled={readOnly}
-            value={data.age ?? ''}
-            onChange={(e) => {
-              const { age: _old, ...rest } = data;
-              set(e.target.value === '' ? rest : { ...rest, age: Number(e.target.value) });
-            }}
-            style={{ width: 90 }}
-            aria-label="Age"
-          />
-        </div>
+      <Fold compact={compact} title="Safety screen" count={data.redFlags.length + data.precautions.length}>
+        {!compact && <h3>Safety screen</h3>}
+        {!compact && (
+          <div className="field">
+            <span>Age</span>
+            <input
+              type="number"
+              min={0}
+              max={120}
+              disabled={readOnly}
+              value={data.age ?? ''}
+              onChange={(e) => {
+                const { age: _old, ...rest } = data;
+                set(e.target.value === '' ? rest : { ...rest, age: Number(e.target.value) });
+              }}
+              style={{ width: 90 }}
+              aria-label="Age"
+            />
+          </div>
+        )}
         <div className="field">
           <span>Red flags: refer first</span>
           <MultiChips label="Red flags" disabled={readOnly} options={RED_FLAGS.map((r) => [r, r] as const)} value={data.redFlags} onChange={(v) => set({ ...data, redFlags: v })} />
@@ -48,7 +58,7 @@ export function PositionalPanel({ data, set, readOnly }: { data: VisitData; set:
           <MultiChips label="Precautions" disabled={readOnly} options={PRECAUTIONS} value={data.precautions} onChange={(v) => set({ ...data, precautions: v })} />
         </div>
         {flags.neck && <div className="banner info small">Neck precaution: side-lying tests replace the Dix-Hallpike; the roll test becomes a log-roll.</div>}
-      </div>
+      </Fold>
 
       {data.redFlags.length > 0 && (
         <div className="banner bad">
@@ -59,51 +69,67 @@ export function PositionalPanel({ data, set, readOnly }: { data: VisitData; set:
       <div className="card">
         <h3>Positional tests</h3>
         <p className="muted small" style={{ marginTop: 0 }}>
-          Record what the eyes do. The dashed outline marks the most useful next finding. Use the Video tab to measure nystagmus with a camera.
+          Record what the eyes do. The dashed outline marks the most useful next finding.{!compact && ' Use the Video tab to measure nystagmus with a camera.'}
         </p>
-        {order.map((t) => {
-          const done = f.performed.includes(t.key);
-          const isNext = next && 'test' in next && next.test === t.key;
-          const tf = (f[t.key] ?? {}) as Record<string, string | undefined>;
-          return (
-            <div key={t.key} style={{ borderTop: '1px solid var(--line)', padding: '10px 0' }}>
-              <div className="row">
-                <label className="row" style={{ gap: 6, fontWeight: 600 }}>
-                  <input
-                    type="checkbox"
-                    disabled={readOnly}
-                    checked={done}
-                    onChange={() => {
-                      if (done) {
-                        const n: PositionalFindings = { ...f, performed: f.performed.filter((k) => k !== t.key) };
-                        delete n[t.key];
-                        setF(n);
-                      } else setF({ ...f, performed: [...f.performed, t.key] });
-                    }}
-                  />
-                  {t.name}
-                </label>
-                <span className="muted small">{t.sub}</span>
-                {isNext && next.kind === 'test' && <span className="tag">Do next</span>}
-                {t.neckRisk && flags.neck && !t.modified && <span className="tag warn">Neck: use the modified version</span>}
-              </div>
-              {done &&
-                visibleFields(f, t.key).map((fd) => (
-                  <div key={fd.field} className="field">
-                    <span>{fd.label}</span>
-                    <Chips
-                      label={`${t.name}: ${fd.label}`}
+        {order
+          .filter((t) => all || f.performed.includes(t.key) || (next && 'test' in next && next.test === t.key) || (!next && f.performed.length === 0))
+          .map((t) => {
+            const done = f.performed.includes(t.key);
+            const isNext = next && 'test' in next && next.test === t.key;
+            const tf = (f[t.key] ?? {}) as Record<string, string | undefined>;
+            return (
+              <div
+                key={t.key}
+                style={{
+                  borderTop: '1px solid var(--line)',
+                  padding: '10px 0',
+                }}
+              >
+                <div className="row">
+                  <label className="row" style={{ gap: 6, fontWeight: 600 }}>
+                    <input
+                      type="checkbox"
                       disabled={readOnly}
-                      options={fd.options}
-                      value={tf[fd.field]}
-                      next={!!(next && next.kind === 'field' && next.test === t.key && next.field === fd.field)}
-                      onChange={(v) => setF({ ...f, [t.key]: { ...tf, [fd.field]: v } } as PositionalFindings)}
+                      checked={done}
+                      onChange={() => {
+                        if (done) {
+                          const n: PositionalFindings = {
+                            ...f,
+                            performed: f.performed.filter((k) => k !== t.key),
+                          };
+                          delete n[t.key];
+                          setF(n);
+                        } else setF({ ...f, performed: [...f.performed, t.key] });
+                      }}
                     />
-                  </div>
-                ))}
-            </div>
-          );
-        })}
+                    {t.name}
+                  </label>
+                  <span className="muted small">{t.sub}</span>
+                  {isNext && next.kind === 'test' && <span className="tag">Do next</span>}
+                  {t.neckRisk && flags.neck && !t.modified && <span className="tag warn">Neck: use the modified version</span>}
+                </div>
+                {done &&
+                  visibleFields(f, t.key).map((fd) => (
+                    <div key={fd.field} className="field">
+                      <span>{fd.label}</span>
+                      <Chips
+                        label={`${t.name}: ${fd.label}`}
+                        disabled={readOnly}
+                        options={fd.options}
+                        value={tf[fd.field]}
+                        next={!!(next && next.kind === 'field' && next.test === t.key && next.field === fd.field)}
+                        onChange={(v) =>
+                          setF({
+                            ...f,
+                            [t.key]: { ...tf, [fd.field]: v },
+                          } as PositionalFindings)
+                        }
+                      />
+                    </div>
+                  ))}
+              </div>
+            );
+          })}
         {(f.performed.length > 0 || next?.kind === 'vertigo') && (
           <div className="field" style={{ borderTop: '1px solid var(--line)' }}>
             <span>Vertigo in any position?</span>
@@ -125,12 +151,30 @@ export function PositionalPanel({ data, set, readOnly }: { data: VisitData; set:
             />
           </div>
         )}
+        {!all && (
+          <button type="button" className="btn small ghost" onClick={() => setAll(true)}>
+            Show all {order.length} tests
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-const nextText = (finder: FinderResult) => {
+/** A card, or in compact mode a folded section that shows how many items it holds. */
+function Fold({ compact, title, count, children }: { compact: boolean; title: string; count: number; children: React.ReactNode }) {
+  if (!compact) return <div className="card">{children}</div>;
+  return (
+    <details className="card fold">
+      <summary>
+        <b>{title}</b> <span className="muted small">{count ? `${count} recorded` : 'red flags and precautions: none recorded'}</span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+export const nextText = (finder: FinderResult) => {
   const n = finder.next;
   if (!n) return null;
   if (n.kind === 'test') return `Do the ${TESTS.find((t) => t.key === n.test)!.name}.`;
@@ -237,7 +281,15 @@ export function BppvResult({ data, set, readOnly }: { data: VisitData; set: (d: 
                 onClick={() =>
                   set({
                     ...data,
-                    treatmentLog: [...data.treatmentLog, { at: new Date().toISOString(), maneuver: p.plan.primary!.key, side: p.plan.primary!.side, result: '' }],
+                    treatmentLog: [
+                      ...data.treatmentLog,
+                      {
+                        at: new Date().toISOString(),
+                        maneuver: p.plan.primary!.key,
+                        side: p.plan.primary!.side,
+                        result: '',
+                      },
+                    ],
                   })
                 }
               >
@@ -265,7 +317,12 @@ export function BppvResult({ data, set, readOnly }: { data: VisitData; set: (d: 
                       className="chip"
                       disabled={readOnly}
                       aria-pressed={t.result === r}
-                      onClick={() => set({ ...data, treatmentLog: data.treatmentLog.map((x, j) => (j === i ? { ...x, result: x.result === r ? '' : r } : x)) })}
+                      onClick={() =>
+                        set({
+                          ...data,
+                          treatmentLog: data.treatmentLog.map((x, j) => (j === i ? { ...x, result: x.result === r ? '' : r } : x)),
+                        })
+                      }
                     >
                       {r === 'resolved' ? 'Resolved' : r === 'improved' ? 'Improved' : 'No change'}
                     </button>

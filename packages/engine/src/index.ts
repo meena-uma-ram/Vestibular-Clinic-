@@ -18,3 +18,6 @@ export { carePlan } from './plan.ts';
 export type { PlanInput, RehabState, Referral, Recommendation, RehabProgram } from './plan.ts';
 export * as report from './report.ts';
 export type { ReportDoc, ReportLevel, ReportContext, ReportInput } from './report.ts';
+export * as workflow from './workflow.ts';
+export { workflow as visitWorkflow } from './workflow.ts';
+export type { Workflow, Step, StepId, TestArea } from './workflow.ts';

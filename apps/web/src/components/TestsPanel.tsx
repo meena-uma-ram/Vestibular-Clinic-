@@ -25,14 +25,16 @@ function put<O extends object, K extends keyof O>(o: O | undefined, k: K, v: O[K
   return next;
 }
 
-export function TestsPanel({ data, set, readOnly, ev }: { data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation }) {
-  const [sub, setSub] = useState<Sub>('audio');
+/** only: the guided workflow passes the test areas the differential asks for. */
+export function TestsPanel({ data, set, readOnly, ev, only }: { data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation; only?: readonly Sub[] }) {
+  const subs = only?.length ? SUBS.filter(([k]) => only.includes(k)) : SUBS;
+  const [sub, setSub] = useState<Sub>(subs[0]?.[0] ?? 'audio');
   const t = data.tests;
   const setT = (n: T) => set({ ...data, tests: n });
   return (
     <div className="stack">
       <div className="subtabs" role="tablist" aria-label="Test area">
-        {SUBS.map(([k, l]) => (
+        {subs.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={sub === k} className="chip" onClick={() => setSub(k)}>
             {l}
           </button>

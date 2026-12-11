@@ -91,7 +91,7 @@ export function Report({ id }: { id: string }) {
   );
 }
 
-function DocView({ doc }: { doc: ReportDoc }) {
+export function DocView({ doc }: { doc: ReportDoc }) {
   return (
     <article className={`rep${doc.kind === 'letter' ? ' letter' : ''}`}>
       {!doc.signature.signed && (

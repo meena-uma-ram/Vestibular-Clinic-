@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { carePlan, plan as px, type VisitEvaluation } from '@vcp/engine';
 import type { VisitData } from '../visitTypes.ts';
+import { ShareProgram } from './HomeProgram.tsx';
 
-type Props = { data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation };
+type Props = { visitId: string; data: VisitData; set: (d: VisitData) => void; readOnly: boolean; ev: VisitEvaluation };
 
 const LEVEL = { bad: 'bad', warn: 'warn', info: '', ok: 'ok' } as const;
 
-export function PlanPanel({ data, set, readOnly, ev }: Props) {
+export function PlanPanel({ visitId, data, set, readOnly, ev }: Props) {
   const cp = useMemo(() => carePlan(data, ev), [data, ev]);
   const rehab = data.rehab ?? {};
   const setRehab = (r: NonNullable<VisitData['rehab']>) => set({ ...data, rehab: r });
@@ -109,6 +110,8 @@ export function PlanPanel({ data, set, readOnly, ev }: Props) {
           </div>
         ))}
       </section>
+
+      <ShareProgram visitId={visitId} exercises={cp.rehab.exercises.length} readOnly={readOnly} />
 
       <section className="card">
         <h3>Review</h3>

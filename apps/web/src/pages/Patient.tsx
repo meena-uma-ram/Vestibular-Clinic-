@@ -3,6 +3,7 @@ import { api, type Identity, type Me, type Summary } from '../api.ts';
 import { go } from '../App.tsx';
 import { PatientForm } from '../components/PatientForm.tsx';
 import { Outcomes } from '../components/Outcomes.tsx';
+import { HomeProgramCard } from '../components/HomeProgram.tsx';
 import { SummaryTags } from './Patients.tsx';
 
 interface PatientDetail {
@@ -118,6 +119,7 @@ export function Patient({ id, me }: { id: string; me: Me }) {
             </tbody>
           </table>
         </div>
+        <HomeProgramCard patientId={id} canWrite={canWrite} />
         <Outcomes patientId={id} canWrite={canWrite} />
       </div>
     </div>

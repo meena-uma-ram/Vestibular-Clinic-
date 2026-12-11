@@ -10,6 +10,7 @@ import { dateSchema, identitySchema, visitDataSchema, type Identity, type VisitD
 import { evaluateVisit, summaryOf } from './evaluate.ts';
 import { TEACHING_CASES } from './teaching.ts';
 import { AssistantError } from './assistant.ts';
+import { registerHome } from './home.ts';
 
 type Profile = { qualification?: string; regNo?: string };
 type ClinicProfile = { address?: string; phone?: string };
@@ -488,7 +489,7 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     await loadPatient(ctx, id);
     const rows = (
       await db.query<{ id: string; measure: 'DHI' | 'ABC'; value: string; taken_on: string; detail: unknown }>(
-        'select id, measure, value, taken_on::text, detail from outcomes where patient_id = $1 and clinic_id = $2 order by taken_on',
+        'select id, measure, value, taken_on::text, detail, source from outcomes where patient_id = $1 and clinic_id = $2 order by taken_on',
         [id, ctx.clinicId],
       )
     ).rows.map((r) => ({ ...r, value: Number(r.value) }));
@@ -574,6 +575,8 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     await audit(ctx, 'teaching.seed', undefined, undefined, req.ip);
     return { added: n };
   });
+
+  registerHome(app, { db, vault, auth, audit, canWrite: can.write, loadPatient, loadVisit, httpError: (s, m) => new HttpError(s, m) });
 
   return app;
 }

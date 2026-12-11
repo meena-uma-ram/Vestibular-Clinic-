@@ -7,6 +7,7 @@ import { Visit } from './pages/Visit.tsx';
 import { Clinic } from './pages/Clinic.tsx';
 import { Report } from './pages/Report.tsx';
 import { Learn } from './pages/Learn.tsx';
+import { PatientApp, takeToken } from './pages/PatientApp.tsx';
 
 /** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/visits/:id/report, #/clinic */
 function useRoute() {
@@ -24,8 +25,16 @@ export const go = (path: string) => {
 };
 
 export function App() {
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
   const route = useRoute();
+  if (route[0] === 'p') {
+    takeToken(route[1]);
+    return <PatientApp />;
+  }
+  return <ClinicApp route={route} />;
+}
+
+function ClinicApp({ route }: { route: string[] }) {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
   const load = useCallback(() => {
     api
       .get<Me>('/api/me')

@@ -1,0 +1,11 @@
+{
+  "name": "My balance exercises",
+  "short_name": "Balance",
+  "description": "Your home balance exercise program, diary and questionnaires.",
+  "start_url": "/#/p",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0d6e8a",
+  "icons": [{ "src": "/patient-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

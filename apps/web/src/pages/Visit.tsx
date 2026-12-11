@@ -157,7 +157,7 @@ export function Visit({ id, me }: { id: string; me: Me }) {
           {tab === 'tests' && <TestsPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
-          {tab === 'plan' && <PlanPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
+          {tab === 'plan' && <PlanPanel visitId={id} data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'assistant' && <AssistantPanel visitId={id} enabled={me.assistant} flush={flush} />}
           {tab === 'notes' && (

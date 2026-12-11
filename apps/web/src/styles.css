@@ -360,3 +360,6 @@ p.warn { color: var(--warn); }
 .skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: #fff; padding: 8px 12px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
 .skip:focus { top: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Whose record is open: always visible at the top of a visit. */
+.patient-banner { margin-top: 4px; padding: 4px 10px; border-left: 4px solid var(--brand); background: var(--card); border-radius: 4px; }

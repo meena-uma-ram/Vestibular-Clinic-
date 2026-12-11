@@ -130,6 +130,12 @@ describe('API', () => {
     expect(r.json().evaluation.alerts[0]).toMatch(/Red flags/);
   });
 
+  it('shows whose record a visit belongs to', async () => {
+    const r = await app.inject({ method: 'GET', url: `/api/visits/${visitId}`, ...as(a.cookie) });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().patient).toEqual({ name: 'Mrs Example Patient', dob: '1964-03-02', mrn: 'MRN-123', synthetic: false });
+  });
+
   it('signed visits cannot be edited', async () => {
     expect((await app.inject({ method: 'POST', url: `/api/visits/${visitId}/sign`, ...as(a.cookie), payload: {} })).statusCode).toBe(200);
     const r = await app.inject({ method: 'PUT', url: `/api/visits/${visitId}`, ...as(a.cookie), payload: { data: {} } });

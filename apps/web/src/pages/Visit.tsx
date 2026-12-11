@@ -19,7 +19,15 @@ interface VisitResp {
   status: 'open' | 'signed';
   updatedAt: string;
   data: VisitData;
+  patient?: { name: string; dob?: string; mrn?: string; synthetic: boolean };
 }
+
+const ageOf = (dob?: string) => {
+  if (!dob) return undefined;
+  const d = new Date(dob);
+  const n = new Date();
+  return n.getFullYear() - d.getFullYear() - (n < new Date(n.getFullYear(), d.getMonth(), d.getDate()) ? 1 : 0);
+};
 
 type Tab = 'history' | 'proforma' | 'tests' | 'positional' | 'hints' | 'video' | 'plan' | 'notes' | 'assistant';
 const TABS: [Tab, string][] = [
@@ -115,6 +123,16 @@ export function Visit({ id, me }: { id: string; me: Me }) {
             ← Patient
           </a>
           <h1>Visit · {v.date}</h1>
+          {v.patient && (
+            <div className="patient-banner" aria-label="Patient">
+              <strong>{v.patient.name}</strong>
+              {[ageOf(v.patient.dob) != null ? `${ageOf(v.patient.dob)} y` : null, v.patient.dob ? `DOB ${v.patient.dob}` : null, v.patient.mrn ? `MRN ${v.patient.mrn}` : null, v.patient.synthetic ? 'Synthetic case' : null]
+                .filter(Boolean)
+                .map((t) => (
+                  <span key={t} className="muted small"> · {t}</span>
+                ))}
+            </div>
+          )}
         </div>
         <div className="row" style={{ marginLeft: 'auto' }}>
           <span className="saved" role="status">

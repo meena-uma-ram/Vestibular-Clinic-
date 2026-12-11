@@ -2,9 +2,9 @@
 
 A web platform for vestibular (dizziness and balance) clinics: assessment, diagnosis, treatment and follow-up of dizzy patients, for real clinics, multi-clinic use and teaching.
 
-It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision aid. The clinical rules from v85 were ported into a tested engine, and the product now has patient records, video nystagmus measurement, outcome tracking and an AI assistant.
+It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision aid. The clinical rules from v85 were ported into a tested engine, and the product now has patient records, video nystagmus measurement, outcome tracking, reports, a patient home-program app and an AI assistant.
 
-> **Status: phase 1 (foundation).** Decision support for trained clinicians, not a medical device. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is built, what is not yet, and what must happen before routine clinical use.
+> **Status: feature-complete pilot.** Phases 1–3 and the engineering groundwork of phase 4 are built. It is decision support for trained clinicians; it has not been clinically validated, and whether it is a medical device is not yet decided (see [docs/regulatory](docs/regulatory/README.md)). See [docs/ROADMAP.md](docs/ROADMAP.md) for what is built, what is not yet, and what must happen before routine clinical use.
 
 ## What it does
 
@@ -18,13 +18,24 @@ It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision 
 | **Outcomes** | DHI and ABC questionnaires with severity bands, trend charts and minimal-clinically-important-change flags. |
 | **Clinics & teaching** | Multiple clinics per user, roles (admin, clinician, student), teaching clinics with synthetic cases where students have read-only access. Full audit log. |
 | **AI assistant** | Optional. Claude reviews the structured findings and the rule engine's result: differential, disagreements with the engine, next steps, report draft. Receives no identifiers and no free text. |
+| **Case history** | Symptom, timing and trigger with Bárány syndrome layers and a live differential. |
+| **Complaint proformas** | Structured question sets per presenting complaint. |
+| **Tests & imaging** | Audiology and vestibular laboratory (PTA, tympanometry, VEMP, vHIT, calorics, ECochG), balance and functional tests, scales and imaging, each read against reference values. |
+| **Plan & rehab** | Rehabilitation program builder, referrals and recommendations, with repositioning listed first for BPPV. |
+| **Reports** | Visit report at three levels of detail and a plain-language patient letter, printable to PDF. |
+| **Patient home program** | Installable patient web app opened from a private link: exercises with a guided timer, symptom diary, adherence and DHI/ABC questionnaires, all sent back to the clinic. |
+| **Learning** | Diagnostic criteria, animated eye movements with a VNG-style trace, maneuver steps with a timer, concepts and a mind map. |
+| **Security & data** | Two-step sign-in, row-level security between clinics, envelope encryption with key rotation, encrypted backups, export, erasure and retention review. |
 
 ## Layout
 
 ```
-packages/engine   Clinical rules: BPPV finder + planner, HINTS+, DHI/ABC, nystagmus signal analysis (no UI, fully tested)
-apps/api          Fastify + Postgres server: auth, clinics, encrypted records, audit, outcomes, AI assistant
-apps/web          React app: patient list, patient record, visit workspace, video capture, clinic admin
+packages/engine   Clinical rules: history, findings, BPPV finder + planner, HINTS+, plan, reports, questionnaires, nystagmus analysis (no UI, tested)
+                  validation/ holds the written validation cases and their runner
+apps/api          Fastify + Postgres server: auth, two-step sign-in, clinics, encrypted records, audit, outcomes, home programs, backups, keys, AI assistant
+apps/web          React app: patients, visit workspace, video capture, reports, learning, account, clinic admin, patient app
+deploy            Docker Compose with Postgres, HTTPS (Caddy) and daily backups
+docs              Roadmap, validation report, regulatory files
 ```
 
 ## Run it locally
@@ -59,14 +70,33 @@ npm run dev:web
 
 Open http://localhost:5173, choose **Create a clinic**, and pick **Teaching** to try it with synthetic cases.
 
+## Deploy
+
+`deploy/` runs the database, the app, HTTPS and daily encrypted backups with Docker Compose. The app connects as a restricted database role, so row-level security applies.
+
+```bash
+cp deploy/.env.example deploy/.env
+```
+
+Fill in `deploy/.env` (domain, passwords, `MASTER_KEY`, `BACKUP_KEY`; it explains how to generate each), then:
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+The compose file has not yet been run under Docker; its steps were checked one by one without it. Keep `MASTER_KEY` and `BACKUP_KEY` outside the server's backups: losing `MASTER_KEY` makes every record unreadable.
+
 ## Tests
 
 ```bash
 npm test
 ```
 
-- `packages/engine`: 46 standard clinical cases (canal finder, planner, HINTS+, questionnaires) and synthetic nystagmus recordings (latency, duration, direction, blinks, roll-test side).
-- `apps/api`: 16 tests against a real Postgres: clinic separation, encryption at rest, ciphertext tamper detection, roles, signed-visit locking, outcome scoring, audit trail, AI payload de-identification. Set `TEST_DATABASE_URL` (default `postgres://vcp@localhost:54329/vcp_test`; the test **drops and recreates** that database's schema).
+- `packages/engine`: 136 tests, including the standard clinical cases and synthetic nystagmus recordings.
+- `apps/api`: 61 tests against a real Postgres: clinic separation, row-level security (run as a restricted role), encryption and tamper detection, two-step sign-in, passwords and sessions, roles, signed-visit locking, outcomes, home programs, export, erasure, key rotation, backup and restore, audit trail, AI payload de-identification. Set `TEST_DATABASE_URL` (default `postgres://vcp@localhost:54329/vcp_test`); the tests **drop and recreate** their test databases.
+- **Validation**: `npm run validate -w @vcp/engine` runs the 34 written cases in `packages/engine/validation/cases`; add `-- --report` to rewrite [docs/validation/report.md](docs/validation/report.md).
+- **Accessibility**: `npm run a11y` checks the app's screens with axe-core against WCAG 2.1 A/AA (needs the dev servers running).
+- `npm run typecheck` checks all workspaces.
 
 ## Security notes
 

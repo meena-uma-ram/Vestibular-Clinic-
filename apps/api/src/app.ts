@@ -526,8 +526,10 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
     const ctx = await auth(req);
     const { id } = uuidParam.parse(req.params);
     const v = await loadVisit(ctx, id);
+    const p = await loadPatient(ctx, v.patientId);
     await audit(ctx, 'visit.read', 'visit', id, req.ip);
-    return { ...v, evaluation: evaluateVisit(v.data) };
+    // The patient's identity travels with the visit so the page can always show whose record is open.
+    return { ...v, patient: { name: p.identity.name, dob: p.identity.dob, mrn: p.identity.mrn, synthetic: p.synthetic }, evaluation: evaluateVisit(v.data) };
   });
 
   /** Everything a report needs besides the visit: letterhead, patient identity and the signing clinician. */

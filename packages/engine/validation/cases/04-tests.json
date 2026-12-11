@@ -1,0 +1,32 @@
+[
+  {
+    "id": "TEST-01",
+    "title": "Left caloric weakness, right-beating spontaneous nystagmus, low left vHIT gain, acute history",
+    "basis": "Jongkees formula (unilateral weakness ≥ 25%); vHIT gain < 0.8 lateral canal; Bárány AUVP criteria 2022",
+    "input": {
+      "history": { "course": "single", "dur": "days", "feel": ["spin"] },
+      "tests": { "caloric": { "rw": 30, "rc": 25, "lw": 8, "lc": 7 }, "au": { "spont": "beatR" }, "vhitGains": { "latR": 0.95, "latL": 0.6 } }
+    },
+    "expect": { "findings": ["Left peripheral vestibular hypofunction"], "topDx": "vn", "centralTests": false }
+  },
+  {
+    "id": "TEST-02",
+    "title": "Bilaterally low vHIT gains",
+    "basis": "Bárány Society bilateral vestibulopathy criteria 2017 (horizontal vHIT gain < 0.6 both sides)",
+    "input": {
+      "history": { "course": "chronic", "feel": ["unsteady", "oscillopsia"], "trig": ["dark"] },
+      "tests": { "vhitGains": { "latR": 0.35, "latL": 0.4 } }
+    },
+    "expect": { "findings": ["bilateral"], "topDx": "bvp" }
+  },
+  {
+    "id": "TEST-03",
+    "title": "Cervical spondylosis on imaging adds a neck precaution: Epley not first choice",
+    "basis": "AAO-HNS BPPV guideline 2017 (modify maneuvers for cervical limitation)",
+    "input": {
+      "tests": { "imaging": { "done": ["cspine"], "find": ["cspondylosis"] } },
+      "positional": { "performed": ["slR", "slL"], "slR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "slL": { "dir": "none" } }
+    },
+    "expect": { "bppv": ["pccaR"], "alerts": ["neck"], "notManeuver": "epley" }
+  }
+]

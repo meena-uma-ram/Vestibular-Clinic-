@@ -4,10 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Clinical decision engine: BPPV canal finder and treatment planner, HINTS+, questionnaires, nystagmus signal analysis",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p validation",
+    "validate": "tsx validation/run.ts"
   },
-  "devDependencies": { "vitest": "^5.1.2", "typescript": "^7.0.2" }
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "typescript": "^7.0.2"
+  }
 }

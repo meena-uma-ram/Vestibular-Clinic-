@@ -1,0 +1,307 @@
+[
+  {
+    "id": "AVS-01",
+    "title": "Right vestibular neuritis pattern: abnormal right head impulse, left-beating nystagmus, no skew, normal hearing, mild gait",
+    "basis": "GRACE-3 2023; Kattah et al. 2009 (HINTS)",
+    "input": {
+      "history": {
+        "age": 45,
+        "feel": [
+          "spin"
+        ],
+        "onset": "sudden",
+        "course": "single",
+        "dur": "days",
+        "pre": [
+          "viral"
+        ],
+        "auto": [
+          "nausea"
+        ],
+        "ear": [
+          "none"
+        ],
+        "neuro": [
+          "none"
+        ]
+      },
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "sinceOnset": "1to7d",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "none",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "gate": "do",
+      "hints": "peripheral",
+      "hintsSide": "R",
+      "syndrome": "avs",
+      "topDx": "vn"
+    }
+  },
+  {
+    "id": "AVS-02",
+    "title": "Normal head impulse both sides with spontaneous nystagmus: central",
+    "basis": "GRACE-3 2023 (a normal head impulse in AVS with nystagmus is a central sign)",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "normal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "none",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-03",
+    "title": "Direction-changing gaze-evoked nystagmus: central",
+    "basis": "GRACE-3 2023",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "directionChanging",
+          "skew": "none",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-04",
+    "title": "Skew deviation: central",
+    "basis": "GRACE-3 2023",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "present",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-05",
+    "title": "New hearing loss with an otherwise peripheral pattern: central (AICA territory) until proven otherwise",
+    "basis": "Newman-Toker et al. 2013 (HINTS plus); GRACE-3 2023",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "none",
+          "hearing": "newLoss",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-06",
+    "title": "Cannot walk unaided (gait grade 2) despite a peripheral-looking HINTS: central",
+    "basis": "GRACE-3 2023 (gait/truncal ataxia grading)",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "none",
+          "hearing": "normal",
+          "gait": 2
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-07",
+    "title": "Skew not tested: incomplete, never reported as peripheral",
+    "basis": "GRACE-3 2023 (all components needed before calling peripheral)",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "L",
+          "skew": "notDone",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "incomplete"
+    }
+  },
+  {
+    "id": "AVS-08",
+    "title": "Nystagmus beating toward the side of the abnormal head impulse: mismatch, central",
+    "basis": "GRACE-3 2023; peripheral nystagmus beats away from the hypofunctioning side",
+    "input": {
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "nystagmus": "spontaneous",
+          "redFlags": "none"
+        },
+        "exam": {
+          "headImpulseR": "abnormal",
+          "headImpulseL": "normal",
+          "nystagmus": "unidirectional",
+          "nystagmusDir": "R",
+          "skew": "none",
+          "hearing": "normal",
+          "gait": 1
+        }
+      }
+    },
+    "expect": {
+      "hints": "central"
+    }
+  },
+  {
+    "id": "AVS-09",
+    "title": "Acute vertigo with diplopia and slurred speech: stroke pathway",
+    "basis": "GRACE-3 2023; Bárány ICVD (central red flags)",
+    "input": {
+      "history": {
+        "age": 70,
+        "course": "single",
+        "onset": "sudden",
+        "dur": "days",
+        "neuro": [
+          "diplopia",
+          "dysarthria"
+        ],
+        "med": [
+          "htn",
+          "diabetes"
+        ]
+      },
+      "hints": {
+        "gate": {
+          "continuous": "yes",
+          "redFlags": "yes"
+        },
+        "exam": {}
+      }
+    },
+    "expect": {
+      "gate": "emerg",
+      "syndrome": "red",
+      "topDx": "stroke",
+      "urgent": true,
+      "alerts": [
+        "neurological"
+      ]
+    }
+  },
+  {
+    "id": "AVS-10",
+    "title": "Central signs on bedside testing: skew with spontaneous nystagmus and normal vHIT; stroke first, labyrinthitis dropped",
+    "basis": "GRACE-3 2023 (central signs: manage as stroke; neuritis stays a differential until imaging); vHIT normal gain in AVS suggests a central cause",
+    "input": {
+      "history": {
+        "course": "single",
+        "dur": "days",
+        "feel": [
+          "spin"
+        ]
+      },
+      "tests": {
+        "au": {
+          "skew": "skew",
+          "spont": "beatL"
+        },
+        "vhitGains": {
+          "latR": 1,
+          "latL": 1
+        }
+      }
+    },
+    "expect": {
+      "centralTests": true,
+      "topDx": "stroke",
+      "urgent": true,
+      "alerts": [
+        "central signs"
+      ],
+      "notInTop3": [
+        "lab"
+      ]
+    }
+  }
+]

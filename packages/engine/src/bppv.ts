@@ -435,7 +435,22 @@ export function multiCanal(f: PositionalFindings): Candidate[][] | null {
   const lcK = f.performed.filter((k) => k === 'roll' || k === 'bow');
   const sub = (keys: TestKey[]): PositionalFindings => ({ ...structuredClone(f), performed: keys });
   const out: Candidate[][] = [];
-  if (pcK.some((k) => get(k).dir === 'upT')) out.push(CANDIDATES.filter((c) => c.canal === 'pc' && matches(c, sub(pcK))));
+  if (pcK.some((k) => get(k).dir === 'upT')) {
+    const both = CANDIDATES.filter((c) => c.canal === 'pc' && matches(c, sub(pcK)));
+    if (both.length) out.push(both);
+    else {
+      // no single posterior canal explains every Dix-Hallpike: each positive test may be its
+      // own side (bilateral posterior canal BPPV, typical after head injury)
+      const seen = new Set<string>();
+      for (const k of pcK.filter((x) => get(x).dir === 'upT')) {
+        const g = CANDIDATES.filter((c) => c.canal === 'pc' && matches(c, sub([k])));
+        if (g.length && !seen.has(g[0]!.id)) {
+          seen.add(g[0]!.id);
+          out.push(g);
+        }
+      }
+    }
+  }
   if (f.performed.includes('roll') && ['geo', 'apo'].includes(get('roll').dir ?? ''))
     out.push(CANDIDATES.filter((c) => c.canal === 'lc' && matches(c, sub(lcK))));
   if (acK.length) out.push(CANDIDATES.filter((c) => c.canal === 'ac' && c.id !== 'acp' && matches(c, sub(acK))));

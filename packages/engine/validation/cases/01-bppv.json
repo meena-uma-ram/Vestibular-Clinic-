@@ -1,0 +1,104 @@
+[
+  {
+    "id": "BPPV-01",
+    "title": "Right posterior canal canalolithiasis, classic Dix-Hallpike",
+    "basis": "AAO-HNS BPPV guideline 2017; Bárány Society BPPV criteria 2015",
+    "input": {
+      "positional": { "performed": ["dhR", "dhL"], "dhR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "dhL": { "dir": "none" } }
+    },
+    "expect": { "bppv": ["pccaR"], "maneuver": "epley", "maneuverSide": "R", "refer": false }
+  },
+  {
+    "id": "BPPV-02",
+    "title": "Left posterior canal canalolithiasis",
+    "basis": "AAO-HNS BPPV guideline 2017",
+    "input": {
+      "positional": { "performed": ["dhL", "dhR"], "dhL": { "dir": "upT", "tor": "L", "lat": "yes", "dur": "lt60" }, "dhR": { "dir": "none" } }
+    },
+    "expect": { "bppv": ["pccaL"], "maneuver": "epley", "maneuverSide": "L" }
+  },
+  {
+    "id": "BPPV-03",
+    "title": "Left posterior canal cupulolithiasis: no latency, lasts over a minute",
+    "basis": "Bárány Society BPPV criteria 2015 (posterior canal cupulolithiasis, emerging)",
+    "input": {
+      "positional": { "performed": ["dhL", "dhR"], "dhL": { "dir": "upT", "tor": "L", "lat": "no", "dur": "gt60" }, "dhR": { "dir": "none" } }
+    },
+    "expect": { "bppv": ["pccuL"] }
+  },
+  {
+    "id": "BPPV-04",
+    "title": "Neck precaution: side-lying test positive on the right; Epley's neck extension avoided",
+    "basis": "AAO-HNS BPPV guideline 2017 (side-lying test and Semont when neck extension is unsafe)",
+    "input": {
+      "precautions": ["neck"],
+      "positional": { "performed": ["slR", "slL"], "slR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "slL": { "dir": "none" } }
+    },
+    "expect": { "bppv": ["pccaR"], "maneuver": "semont", "maneuverSide": "R" }
+  },
+  {
+    "id": "BPPV-05",
+    "title": "Right lateral canal, geotropic: stronger nystagmus turning right",
+    "basis": "Bárány Society BPPV criteria 2015 (lateral canal canalolithiasis: affected side has the stronger geotropic nystagmus)",
+    "input": {
+      "positional": { "performed": ["dhR", "dhL", "roll"], "dhR": { "dir": "none" }, "dhL": { "dir": "none" }, "roll": { "dir": "geo", "str": "R", "dur": "lt60" } }
+    },
+    "expect": { "bppv": ["lcgR"], "notManeuver": "epley", "refer": false }
+  },
+  {
+    "id": "BPPV-06",
+    "title": "Left lateral canal, apogeotropic, over a minute: stronger turning right means the left side",
+    "basis": "Bárány Society BPPV criteria 2015 (lateral canal cupulolithiasis: affected side has the weaker apogeotropic nystagmus)",
+    "input": {
+      "positional": { "performed": ["roll"], "roll": { "dir": "apo", "str": "R", "dur": "gt60" } }
+    },
+    "expect": { "bppv": ["lcacuL"], "notManeuver": "epley" }
+  },
+  {
+    "id": "BPPV-07",
+    "title": "Geotropic with equal strength both sides: side not yet known",
+    "basis": "Bárány Society BPPV criteria 2015; bow-and-lean / lying-down tests to lateralise",
+    "input": {
+      "positional": { "performed": ["dhR", "dhL", "roll"], "dhR": { "dir": "none" }, "dhL": { "dir": "none" }, "roll": { "dir": "geo", "str": "eq" } }
+    },
+    "expect": { "bppv": ["lcgq"] }
+  },
+  {
+    "id": "BPPV-08",
+    "title": "Persistent pure downbeat on both Dix-Hallpikes: central positional nystagmus until proven otherwise",
+    "basis": "Bárány Society BPPV criteria 2015 (exclusions); central positional nystagmus literature",
+    "input": {
+      "positional": { "performed": ["dhR", "dhL"], "dhR": { "dir": "pureDown", "lat": "no", "dur": "gt60" }, "dhL": { "dir": "pureDown", "lat": "no", "dur": "gt60" } }
+    },
+    "expect": { "bppv": ["central"], "refer": true, "alerts": ["referral"] }
+  },
+  {
+    "id": "BPPV-09",
+    "title": "Red flag recorded: no positional maneuver offered",
+    "basis": "AAO-HNS BPPV guideline 2017 (differential diagnosis; red flags first)",
+    "input": {
+      "redFlags": ["new neurological signs"],
+      "positional": { "performed": ["dhR", "dhL"], "dhR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "dhL": { "dir": "none" } }
+    },
+    "expect": { "noPlans": true, "alerts": ["red flags"] }
+  },
+  {
+    "id": "BPPV-10",
+    "title": "Both posterior canals positive: bilateral posterior canal BPPV",
+    "basis": "Bárány Society BPPV criteria 2015 (multiple canal BPPV)",
+    "input": {
+      "positional": { "performed": ["dhR", "dhL"], "dhR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "dhL": { "dir": "upT", "tor": "L", "lat": "yes", "dur": "lt60" } }
+    },
+    "expect": { "bppv": ["pccaR", "pccaL"] }
+  },
+  {
+    "id": "BPPV-11",
+    "title": "Vertebral artery stenosis on imaging: no maneuvers until cleared",
+    "basis": "Clinical safety: vascular contraindication to positional testing and maneuvers",
+    "input": {
+      "tests": { "imaging": { "done": ["vascular"], "find": ["vbStenosis"] } },
+      "positional": { "performed": ["dhR", "dhL"], "dhR": { "dir": "upT", "tor": "R", "lat": "yes", "dur": "lt60" }, "dhL": { "dir": "none" } }
+    },
+    "expect": { "noPlans": true, "alerts": ["no positional maneuvers until cleared"] }
+  }
+]

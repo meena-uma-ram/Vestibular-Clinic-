@@ -1,0 +1,93 @@
+[
+  {
+    "id": "HX-01",
+    "title": "Brief spinning on lying down and looking up, daily, no other features",
+    "basis": "Bárány Society BPPV criteria 2015; triggered episodic vestibular syndrome",
+    "input": {
+      "history": { "age": 62, "feel": ["spin"], "onset": "sudden", "course": "recurrent", "dur": "seconds", "freq": "daily", "nEp": "10plus", "between": "normal", "trig": ["lying", "lookUp"], "ear": ["none"], "neuro": ["none"], "mig": ["none"], "auto": ["nausea"] }
+    },
+    "expect": { "syndrome": "tevs", "topDx": "bppv", "urgent": false }
+  },
+  {
+    "id": "HX-02",
+    "title": "Single episode of days-long vertigo after a cold, no hearing change",
+    "basis": "Bárány Society acute unilateral vestibulopathy criteria 2022",
+    "input": {
+      "history": { "age": 45, "feel": ["spin"], "onset": "sudden", "course": "single", "dur": "days", "pre": ["viral"], "auto": ["nausea"], "ear": ["none"], "neuro": ["none"] }
+    },
+    "expect": { "syndrome": "avs", "topDx": "vn", "notInTop3": ["bppv"] }
+  },
+  {
+    "id": "HX-03",
+    "title": "Recurrent hours-long vertigo with fluctuating left hearing loss, tinnitus and fullness",
+    "basis": "Bárány Society Ménière's disease criteria 2015",
+    "input": {
+      "history": { "age": 50, "course": "recurrent", "dur": "min20to12h", "ear": ["hl", "tinnitus", "fullness"], "hearSide": "L", "hearPat": "fluct", "trig": ["spontaneous"], "mig": ["none"] }
+    },
+    "expect": { "syndrome": "sevs", "topDx": "md" }
+  },
+  {
+    "id": "HX-04",
+    "title": "Recurrent vertigo with migraine features in most episodes and no ear symptoms",
+    "basis": "Bárány Society / IHS vestibular migraine criteria 2012 (revised 2022)",
+    "input": {
+      "history": { "age": 35, "course": "recurrent", "dur": "min20to12h", "ear": ["none"], "mig": ["history", "headache", "photo"], "trig": ["migraine"], "vmS": ["halfEpisodes", "photoPhono"] }
+    },
+    "expect": { "topDx": "vm", "notInTop3": ["md"] }
+  },
+  {
+    "id": "HX-05",
+    "title": "Months of daily unsteadiness worse upright, with motion and busy visual scenes, after an acute episode",
+    "basis": "Bárány Society PPPD criteria 2017",
+    "input": {
+      "history": { "age": 48, "feel": ["unsteady", "foggy"], "onset": "gradual", "course": "chronic", "dur": "constant", "trig": ["upright", "visual", "headMove"], "ear": ["none"], "neuro": ["none"], "pppdS": ["mostDays", "motion", "visual", "upright", "trigger", "distress"], "med": ["anxDep"] }
+    },
+    "expect": { "syndrome": "cvs", "topDx": "pppd", "urgent": false }
+  },
+  {
+    "id": "HX-06",
+    "title": "Unsteadiness worse in the dark and on uneven ground, with oscillopsia when walking, after ototoxic antibiotics",
+    "basis": "Bárány Society bilateral vestibulopathy criteria 2017",
+    "input": {
+      "history": { "age": 66, "feel": ["unsteady", "oscillopsia"], "onset": "gradual", "course": "chronic", "dur": "constant", "trig": ["dark", "headMove"], "ear": ["none"], "neuro": ["none"], "pre": ["ototoxic"], "innerS": ["ototoxicSymptoms"] },
+      "tests": { "vhitGains": { "latR": 0.4, "latL": 0.45 } }
+    },
+    "expect": { "topDx": "bvp" }
+  },
+  {
+    "id": "HX-07",
+    "title": "Light-headedness within a minute of standing, settles lying down, on blood pressure tablets",
+    "basis": "Consensus definition of orthostatic hypotension (Freeman 2011); Bárány hemodynamic orthostatic dizziness 2019",
+    "input": {
+      "history": { "age": 74, "feel": ["light"], "course": "recurrent", "dur": "min1to20", "trig": ["standing"], "ear": ["none"], "neuro": ["none"], "meds": ["bp"], "syncS": ["onStanding", "settlesLying", "greying"] }
+    },
+    "expect": { "inTop3": ["ortho"], "notInTop3": ["bppv"] }
+  },
+  {
+    "id": "HX-08",
+    "title": "Child with recurrent brief vertigo, pale during attacks, normal between, family history of migraine",
+    "basis": "Bárány Society vestibular migraine of childhood / recurrent vertigo of childhood criteria 2021",
+    "input": {
+      "history": { "age": 7, "feel": ["spin"], "course": "recurrent", "dur": "min1to20", "ear": ["none"], "neuro": ["none"], "mig": ["family"], "childS": ["recurrent", "pale", "family", "normalBetween"] }
+    },
+    "expect": { "inTop3": ["rvc"], "notInTop3": ["md"] }
+  },
+  {
+    "id": "HX-09",
+    "title": "Progressive one-sided hearing loss and tinnitus with gradual imbalance",
+    "basis": "NICE / AAO-HNS: asymmetric sensorineural hearing loss needs MRI for vestibular schwannoma",
+    "input": {
+      "history": { "age": 55, "feel": ["unsteady"], "onset": "gradual", "course": "chronic", "ear": ["hl", "tinnitus"], "hearSide": "R", "hearPat": "progressive", "neuro": ["none"], "vsS": ["progressiveUni", "tinnitusUni", "gradualImbalance"] }
+    },
+    "expect": { "inTop3": ["schw"] }
+  },
+  {
+    "id": "HX-10",
+    "title": "Seconds-long attacks with sound- and pressure-induced vertigo and autophony",
+    "basis": "Bárány Society superior canal dehiscence syndrome criteria 2021",
+    "input": {
+      "history": { "age": 45, "feel": ["spin"], "course": "recurrent", "dur": "seconds", "trig": ["sound", "pressure"], "ear": ["autophony", "hyperacusis"], "neuro": ["none"], "scdS": ["tullio", "hennebert", "pulsatile"] }
+    },
+    "expect": { "topDx": "scds" }
+  }
+]

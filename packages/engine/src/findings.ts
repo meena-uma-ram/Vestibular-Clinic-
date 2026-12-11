@@ -689,6 +689,9 @@ export function interpretFindings(t: TestResults, ctx: InterpretContext = {}): I
   add('vn', is('hsn', 'beatR') || is('hsn', 'beatL'), 1, 'Test: head-shake nystagmus');
   add('vn', central, -4, 'Test: central signs present');
   add('vn', vNorm && acute, -3, 'Test: normal head impulse in acute vertigo');
+  // labyrinthitis is peripheral too: the same central signs argue against it
+  add('lab', central, -4, 'Test: central signs present');
+  add('lab', vNorm && acute, -3, 'Test: normal head impulse in acute vertigo');
   add('vn', svvAbn && acute, 2, 'Test: tilted SVV in acute vertigo');
   add('vn', (fn.pastp === 'R' || fn.pastp === 'L') && acute, 1, 'Test: past-pointing');
   add('stroke', is('skew', 'skew'), 4, 'Test: skew deviation');

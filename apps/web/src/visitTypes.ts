@@ -1,4 +1,4 @@
-import type { CaseHistory, GateAnswers, HintsExam, PositionalFindings, Precaution, TestResults } from '@vcp/engine';
+import type { RehabState, CaseHistory, GateAnswers, HintsExam, PositionalFindings, Precaution, TestResults } from '@vcp/engine';
 
 export type VogTest = 'dhR' | 'dhL' | 'slR' | 'slL' | 'hang' | 'rollR' | 'rollL' | 'spontaneous';
 
@@ -28,7 +28,9 @@ export interface VisitData {
   chosenCandidate?: string;
   hints?: { gate: GateAnswers; exam: HintsExam };
   vog: VogRecord[];
-  treatmentLog: { at: string; maneuver: string; side: 'R' | 'L' | null; result: string }[];
+  treatmentLog: { at: string; maneuver: string; side: 'R' | 'L' | null; result: '' | 'resolved' | 'improved' | 'same' }[];
+  rehab?: RehabState;
+  reviewDate?: string;
   notes: string;
 }
 

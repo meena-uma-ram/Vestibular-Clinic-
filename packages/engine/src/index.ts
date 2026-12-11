@@ -13,3 +13,6 @@ export type { TestResults, Interpretation } from './findings.ts';
 export { evaluateVisit, summaryOf, testContext } from './visit.ts';
 export type { VisitInput, VisitEvaluation } from './visit.ts';
 export * as proforma from './proforma.ts';
+export * as plan from './plan.ts';
+export { carePlan } from './plan.ts';
+export type { PlanInput, RehabState, Referral, Recommendation, RehabProgram } from './plan.ts';

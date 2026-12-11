@@ -9,6 +9,7 @@ import { AssistantPanel } from '../components/AssistantPanel.tsx';
 import { HistoryPanel, HistoryResult } from '../components/HistoryPanel.tsx';
 import { TestsPanel, TestsResult } from '../components/TestsPanel.tsx';
 import { ProformaPanel, ProformaResult } from '../components/ProformaPanel.tsx';
+import { PlanPanel, PlanResult } from '../components/PlanPanel.tsx';
 
 interface VisitResp {
   id: string;
@@ -19,7 +20,7 @@ interface VisitResp {
   data: VisitData;
 }
 
-type Tab = 'history' | 'proforma' | 'tests' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
+type Tab = 'history' | 'proforma' | 'tests' | 'positional' | 'hints' | 'video' | 'plan' | 'notes' | 'assistant';
 const TABS: [Tab, string][] = [
   ['history', 'Case history'],
   ['proforma', 'Complaint proforma'],
@@ -27,6 +28,7 @@ const TABS: [Tab, string][] = [
   ['positional', 'Positional tests (BPPV)'],
   ['hints', 'Acute dizziness (HINTS+)'],
   ['video', 'Video nystagmus'],
+  ['plan', 'Plan & rehab'],
   ['notes', 'Notes'],
   ['assistant', 'AI assistant'],
 ];
@@ -146,6 +148,7 @@ export function Visit({ id, me }: { id: string; me: Me }) {
           {tab === 'tests' && <TestsPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
+          {tab === 'plan' && <PlanPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'assistant' && <AssistantPanel visitId={id} enabled={me.assistant} flush={flush} />}
           {tab === 'notes' && (
@@ -181,6 +184,8 @@ export function Visit({ id, me }: { id: string; me: Me }) {
               }}
               onOpenPositional={() => setTab('positional')}
             />
+          ) : tab === 'plan' ? (
+            <PlanResult data={data} ev={ev} />
           ) : tab === 'proforma' ? (
             <ProformaResult data={data} />
           ) : tab === 'tests' ? (

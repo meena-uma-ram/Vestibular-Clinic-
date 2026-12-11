@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { history as hx, findings as fx } from '@vcp/engine';
+import { history as hx, findings as fx, plan as px } from '@vcp/engine';
 
 /** Case-history answers: only known fields and option ids are accepted. */
 export const historySchema = z
@@ -175,9 +175,19 @@ export const visitDataSchema = z
       .optional(),
     vog: z.array(vogSchema).max(20).default([]),
     treatmentLog: z
-      .array(z.object({ at: z.string().max(40), maneuver: z.string().max(40), side: z.enum(['R', 'L']).nullable(), result: z.string().max(500) }).strict())
+      .array(z.object({ at: z.string().max(40), maneuver: z.string().max(40), side: z.enum(['R', 'L']).nullable(), result: z.enum(['', 'resolved', 'improved', 'same']) }).strict())
       .max(50)
       .default([]),
+    rehab: z
+      .object({
+        off: z.record(z.string().regex(/^[a-z]{2,8}$/), z.boolean()).optional(),
+        add: z.array(z.enum(Object.keys(px.EXERCISES) as [string, ...string[]])).max(40).optional(),
+        remove: z.array(z.enum(Object.keys(px.EXERCISES) as [string, ...string[]])).max(40).optional(),
+        msq: z.record(z.string().regex(/^(?:[0-9]|1[0-5])$/), z.object({ i: z.number().int().min(0).max(5).optional(), d: z.number().int().min(0).max(3).optional() }).strict()).optional(),
+      })
+      .strict()
+      .optional(),
+    reviewDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     notes: z.string().max(20000).default(''),
   })
   .strict();

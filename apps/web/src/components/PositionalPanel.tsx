@@ -252,9 +252,25 @@ export function BppvResult({ data, set, readOnly }: { data: VisitData; set: (d: 
           <b>Treatment log</b>
           <ul className="tight">
             {data.treatmentLog.map((t, i) => (
-              <li key={i}>
-                {new Date(t.at).toLocaleTimeString()} · {t.maneuver}
-                {t.side ? ` (${t.side})` : ''}
+              <li key={i} className="row" style={{ gap: 6 }}>
+                <span>
+                  {new Date(t.at).toLocaleTimeString()} · {t.maneuver}
+                  {t.side ? ` (${t.side})` : ''} · retest:
+                </span>
+                <span className="chips" role="group" aria-label={`Retest after ${t.maneuver}`}>
+                  {(['resolved', 'improved', 'same'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className="chip"
+                      disabled={readOnly}
+                      aria-pressed={t.result === r}
+                      onClick={() => set({ ...data, treatmentLog: data.treatmentLog.map((x, j) => (j === i ? { ...x, result: x.result === r ? '' : r } : x)) })}
+                    >
+                      {r === 'resolved' ? 'Resolved' : r === 'improved' ? 'Improved' : 'No change'}
+                    </button>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>

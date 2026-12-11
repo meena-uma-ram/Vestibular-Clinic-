@@ -58,7 +58,7 @@ How to work:
 - You support the clinician's judgement; you do not make the diagnosis.`;
 
 /** Build the de-identified payload. Exported for tests: nothing identifying may leave the server. */
-import { proforma as pfx } from '@vcp/engine';
+import { proforma as pfx, carePlan } from '@vcp/engine';
 
 function proformaStructured(p: NonNullable<VisitData['proforma']>) {
   const q = new Map(pfx.PF[p.cx].sec.flatMap((s) => s.items).map((i) => [i.id, i]));
@@ -92,7 +92,7 @@ export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
       latencySec: v.latencySec,
       durationSec: v.durationSec,
     })),
-    maneuversDone: data.treatmentLog.map((t) => ({ maneuver: t.maneuver, side: t.side })),
+    maneuversDone: data.treatmentLog.map((t) => ({ maneuver: t.maneuver, side: t.side, retest: t.result || null })),
     ruleEngine: {
       bppvWorkingDiagnosis: evaluation.bppv.working.map((w) => ({ code: w.code, label: w.label, refer: w.refer })),
       bppvCandidatesRemaining: evaluation.bppv.remaining,
@@ -104,6 +104,14 @@ export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
       historySyndrome: evaluation.history.syndrome,
       historyDifferential: evaluation.history.differential.slice(0, 8).map((c) => ({ condition: c.name, score: c.score, band: c.band, for: c.pro, against: c.con })),
       alerts: evaluation.alerts,
+      ...(() => {
+        const cp = carePlan(data, evaluation);
+        return {
+          referrals: cp.referrals.map((r) => ({ to: r.to, urgency: r.urgency, why: r.why })),
+          rehabProblems: cp.rehab.problems.filter((x) => !x.off).map((x) => x.label),
+          rehabExercises: cp.rehab.exercises,
+        };
+      })(),
     },
   };
 }

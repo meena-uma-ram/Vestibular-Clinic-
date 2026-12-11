@@ -70,3 +70,24 @@ export interface PatientListItem {
 }
 
 export const errText = (x: unknown) => (x instanceof ApiError ? x.issues?.map((i) => i.message).join('; ') || x.message : 'Could not reach the server');
+
+/** Fetch a JSON export and save it as a file, using the server's suggested file name. */
+export async function download(url: string, body?: unknown) {
+  const res = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error ?? res.statusText, data?.issues, data?.code);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'export.json';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await res.blob());
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return name;
+}

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { scoreAbc, scoreDhi, outcomeChange, DHI_MCID, type DhiAnswer } from '@vcp/engine';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
-import { Vault, hashPassword, verifyPassword, newToken, hashToken, verifyTotp, normaliseRecovery, weakPassword } from './crypto.ts';
+import { Vault, pgKeyStore, hashPassword, verifyPassword, newToken, hashToken, verifyTotp, normaliseRecovery, weakPassword } from './crypto.ts';
 import { newScope, runInScope, endScope, scopedPool, setScopeClinic, type Scope } from './db.ts';
 import { dateSchema, identitySchema, visitDataSchema, type Identity, type VisitData } from './schemas.ts';
 import { evaluateVisit, summaryOf } from './evaluate.ts';
@@ -13,6 +13,7 @@ import { TEACHING_CASES } from './teaching.ts';
 import { AssistantError } from './assistant.ts';
 import { registerHome } from './home.ts';
 import { registerSecurity } from './security.ts';
+import { registerDataOps } from './dataops.ts';
 
 type Profile = { qualification?: string; regNo?: string };
 type ClinicProfile = { address?: string; phone?: string };
@@ -57,7 +58,8 @@ export interface Deps {
 
 export async function buildApp({ config, db: pool, assistant }: Deps): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.production ? { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] } : false, bodyLimit: 2 * 1024 * 1024, trustProxy: config.production });
-  const vault = new Vault(config.masterKey);
+  const vault = new Vault(config.masterKey, config.oldMasterKeys, pgKeyStore(pool));
+  await vault.ensure('users');
   const db = scopedPool(pool);
   await app.register(cookie);
 
@@ -142,6 +144,7 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
     const ctx: Ctx = { userId: row.user_id, clinicId: row.clinic_id, role: row.role, clinicKind: row.kind, tokenHash: th, mfaPending: row.require_mfa && !row.mfa };
     req.ctx = ctx;
     setScopeClinic(ctx.clinicId);
+    await vault.ensure(ctx.clinicId);
     if (ctx.mfaPending && !opts.allowSetup) throw new HttpError(403, 'Set up two-step sign-in to continue', 'mfa_setup');
     return ctx;
   }
@@ -667,6 +670,7 @@ export async function buildApp({ config, db: pool, assistant }: Deps): Promise<F
   });
 
   registerSecurity(app, { db, vault, config, auth, audit, can, cookie: COOKIE, httpError: (s, m, c) => new HttpError(s, m, c) });
+  registerDataOps(app, { db, vault, auth, audit, can, cookie: COOKIE, httpError: (s, m, c) => new HttpError(s, m, c) });
   registerHome(app, { db, vault, auth, audit, canWrite: can.write, loadPatient, loadVisit, httpError: (s, m) => new HttpError(s, m) });
 
   return app;

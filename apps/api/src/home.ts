@@ -197,7 +197,10 @@ export function registerHome(app: FastifyInstance, d: HomeDeps) {
           )
         ).rows[0]
       : undefined;
-    if (link) setScopeClinic(link.clinic_id);
+    if (link) {
+      setScopeClinic(link.clinic_id);
+      await vault.ensure(link.clinic_id);
+    }
     const prog = link
       ? (
           await db.query<{ patient_id: string; program_enc: Buffer }>('select patient_id, program_enc from home_programs where id = $1 and clinic_id = $2 and active', [

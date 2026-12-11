@@ -70,7 +70,7 @@ npm test
 
 ## Security notes
 
-- Patient identity and visit findings are encrypted with keys derived from `MASTER_KEY`. Losing the key makes the data unreadable; keep it in a secrets manager and back it up separately from the database.
+- Patient identity, visit findings, home programs, diary entries and sign-in secrets are encrypted (AES-256-GCM) with per-clinic data keys, which are stored wrapped by `MASTER_KEY` (envelope encryption). Losing the master key makes the data unreadable; keep it in a secrets manager and back it up separately from the database.
 - Without `MASTER_KEY` the server uses a public development key and warns at start-up. Never store real patients that way.
 - Sessions are httpOnly, SameSite=Strict cookies; state-changing requests must be JSON; login attempts are throttled. Sessions end after `IDLE_MINUTES` without activity (default 30) and after `SESSION_HOURS` (default 12). Each user can see where they are signed in and sign other devices out.
 - **Two-step sign-in** with any authenticator app (TOTP), plus ten single-use recovery codes. A clinic administrator can require it for everyone; members without it can then only set it up. Turn it on for clinics with real patients.
@@ -86,3 +86,34 @@ npm test
 
   Run migrations as the owner role, and the server with `DATABASE_URL` pointing at `vcp_app`. Run the grants again after migrations that add tables. Backups (`pg_dump`) must run as the owner or a superuser.
 - The AI assistant sends only structured findings and an age band. Before enabling it with real patients, the clinic needs data-processing terms with Anthropic that cover health data in its jurisdiction.
+
+## Data operations
+
+Run these as the database owner role (with `BYPASSRLS` for backups), not as the restricted app role.
+
+**Backups** (encrypted with a separate `BACKUP_KEY`; patient fields inside are already encrypted with the master key, and the backup key also covers emails, dates, summaries and the audit log):
+
+```bash
+npm run backup -w @vcp/api
+```
+
+```bash
+npm run backup -w @vcp/api -- verify backups/vcp-2026-12-11T064416Z.backup
+```
+
+```bash
+npm run backup -w @vcp/api -- restore backups/vcp-2026-12-11T064416Z.backup postgres://owner@host/empty_db
+```
+
+Each backup is verified after it is written; backups older than `BACKUP_KEEP_DAYS` (default 35) are removed, always keeping the newest three. Schedule it daily, copy the files off the server, and test a restore into an empty database every month. Store `BACKUP_KEY` and `MASTER_KEY` away from the backups: a restored database needs the master key that wrapped its data keys.
+
+**Key rotation**
+
+- Master key: set `MASTER_KEY` to the new key and `MASTER_KEYS_OLD` to the old one, run `npm run keys -w @vcp/api -- rewrap`, restart the servers, then remove `MASTER_KEYS_OLD`. Only the small data-key table is rewritten.
+- Data keys: `npm run keys -w @vcp/api -- rotate-data-key all` re-encrypts every record with new keys (records from before envelope encryption are converted too). Ten minutes later, `npm run keys -w @vcp/api -- prune all` removes the old keys that nothing uses any more.
+- `npm run keys -w @vcp/api -- status` shows which key each group of records uses.
+
+**Export and erasure** (in the app)
+
+- *Export record* on a patient page downloads everything held about that patient as JSON (for access and transfer requests). Administrators can export the whole clinic (password required) to move to another system.
+- Administrators can erase a patient (type the name and password), review records with no activity for longer than the clinic's retention period (default 8 years; set it to your legal minimum) and erase selected ones, or close the clinic entirely. Erasure is permanent and audited; copies remain in backups until those expire.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, errText, type Me } from '../api.ts';
+import { api, ApiError, download, errText, type Me } from '../api.ts';
 
 interface Stats {
   patients: number;
@@ -143,6 +143,7 @@ export function Clinic({ me }: { me: Me }) {
           </form>
         </div>
       )}
+      {admin && <RecordsAndData me={me} />}
       {admin && (
         <div className="card" style={{ padding: 0 }}>
           <h2 style={{ padding: '14px 18px 0' }}>Audit log</h2>
@@ -308,5 +309,199 @@ function MemberRow({ m, self, onChange }: { m: Member; self: boolean; onChange: 
         </tr>
       )}
     </>
+  );
+}
+
+interface Due {
+  id: string;
+  name: string;
+  synthetic: boolean;
+  lastActivity: string;
+}
+
+function RecordsAndData({ me }: { me: Me }) {
+  const [ret, setRet] = useState<{ years: number; due: Due[] } | null>(null);
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState<'' | 'export' | 'erase' | 'close'>('');
+  const clinicName = me.clinics.find((c) => c.id === me.clinicId)?.name ?? '';
+  const load = () => {
+    api.get<{ years: number; due: Due[] }>('/api/clinic/retention').then((r) => {
+      setRet(r);
+      setPick(new Set());
+    });
+  };
+  useEffect(load, [me.clinicId]);
+  const form = (e: React.FormEvent<HTMLFormElement>) => Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+
+  return (
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Records and data</h2>
+      {ret && (
+        <form
+          className="row"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await api.put('/api/clinic/retention', { years: Number(form(e).years) });
+              setMsg('Retention period saved');
+              load();
+            } catch (x) {
+              setMsg(errText(x));
+            }
+          }}
+        >
+          <label className="row small" style={{ gap: 8 }}>
+            Review records with no activity for
+            <input name="years" type="number" min={1} max={100} defaultValue={ret.years} style={{ width: 70 }} />
+            years
+          </label>
+          <button className="btn small">Save</button>
+          <span className="small muted">Set this to your local legal minimum for keeping clinical records (often 8 years for adults; longer for children).</span>
+        </form>
+      )}
+      {ret && (
+        <div>
+          {ret.due.length === 0 ? (
+            <p className="small muted" style={{ margin: 0 }}>No records are past the retention period.</p>
+          ) : (
+            <>
+              <p className="small" style={{ margin: '0 0 6px' }}>
+                {ret.due.length} record(s) have had no activity for over {ret.years} years. Review them, then erase the ones you no longer need to keep.
+              </p>
+              <table className="list small">
+                <thead>
+                  <tr>
+                    <th />
+                    <th>Patient</th>
+                    <th>Last activity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ret.due.map((d) => (
+                    <tr key={d.id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${d.name}`}
+                          checked={pick.has(d.id)}
+                          onChange={(e) => {
+                            const n = new Set(pick);
+                            if (e.target.checked) n.add(d.id);
+                            else n.delete(d.id);
+                            setPick(n);
+                          }}
+                        />
+                      </td>
+                      <td>
+                        <a href={`#/patients/${d.id}`}>{d.name}</a> {d.synthetic && <span className="tag teach">Synthetic</span>}
+                      </td>
+                      <td>{d.lastActivity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button className="btn small" disabled={!pick.size} onClick={() => setOpen('erase')}>
+                Erase {pick.size || ''} selected…
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      <div className="row">
+        <button className="btn" onClick={() => setOpen(open === 'export' ? '' : 'export')}>Export the whole clinic…</button>
+        <button className="btn ghost danger" onClick={() => setOpen(open === 'close' ? '' : 'close')}>Close this clinic…</button>
+      </div>
+      {open === 'export' && (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setMsg('Preparing export…');
+            try {
+              setMsg(`Saved ${await download('/api/clinic/export', { password: form(e).password })}`);
+              setOpen('');
+            } catch (x) {
+              setMsg(errText(x));
+            }
+          }}
+        >
+          <p className="small" style={{ margin: 0 }}>
+            One file with every patient, visit, questionnaire and home program, decrypted, plus the team and audit log. Use it to move to another system. Store
+            it encrypted and delete it when done.
+          </p>
+          <label className="f">
+            Your password
+            <input name="password" type="password" required autoComplete="current-password" />
+          </label>
+          <div>
+            <button className="btn primary">Download export</button>
+          </div>
+        </form>
+      )}
+      {open === 'erase' && (
+        <form
+          className="stack card danger"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const r = await api.post<{ erased: number }>('/api/patients/erase', { ids: [...pick], password: form(e).password });
+              setMsg(`Erased ${r.erased} record(s)`);
+              setOpen('');
+              load();
+            } catch (x) {
+              setMsg(errText(x));
+            }
+          }}
+        >
+          <p className="small" style={{ margin: 0 }}>
+            Permanently erase {pick.size} record(s), with all their visits, questionnaires and home programs. Copies remain in backups until they expire.
+          </p>
+          <label className="f">
+            Your password
+            <input name="password" type="password" required autoComplete="current-password" />
+          </label>
+          <div className="row">
+            <button className="btn danger">Erase permanently</button>
+            <button type="button" className="btn ghost" onClick={() => setOpen('')}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {open === 'close' && (
+        <form
+          className="stack card danger"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = form(e);
+            try {
+              await api.post('/api/clinic/close', { password: f.password, confirm: f.confirm });
+              location.hash = '#/patients';
+              location.reload();
+            } catch (x) {
+              setMsg(errText(x));
+            }
+          }}
+        >
+          <h3 style={{ margin: 0 }}>Close {clinicName}</h3>
+          <p className="small" style={{ margin: 0 }}>
+            Permanently deletes this clinic: every patient record, visit, questionnaire, home program and patient link, and removes everyone's access. Export the
+            clinic first. Copies remain in backups until they expire.
+          </p>
+          <label className="f">
+            Type the clinic name: <b>{clinicName}</b>
+            <input name="confirm" required autoComplete="off" />
+          </label>
+          <label className="f">
+            Your password
+            <input name="password" type="password" required autoComplete="current-password" />
+          </label>
+          <div className="row">
+            <button className="btn danger">Close clinic permanently</button>
+            <button type="button" className="btn ghost" onClick={() => setOpen('')}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {msg && <div className="small" role="status">{msg}</div>}
+    </div>
   );
 }

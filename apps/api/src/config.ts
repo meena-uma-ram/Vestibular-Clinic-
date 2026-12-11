@@ -1,6 +1,8 @@
 export interface Config {
   databaseUrl: string;
   masterKey: Buffer;
+  /** previous master keys, accepted only to unwrap data keys during a rotation */
+  oldMasterKeys: Buffer[];
   port: number;
   allowSignup: boolean;
   production: boolean;
@@ -24,9 +26,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // development only: a fixed, publicly known key. Never use with real patient data.
     masterKey = Buffer.alloc(32, 7);
   }
+  const oldMasterKeys = (env.MASTER_KEYS_OLD ?? '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => {
+      const k = Buffer.from(x, 'base64');
+      if (k.length !== 32) throw new Error('each MASTER_KEYS_OLD entry must be 32 bytes, base64-encoded');
+      return k;
+    });
   return {
     databaseUrl,
     masterKey,
+    oldMasterKeys,
     port: Number(env.PORT ?? 8787),
     allowSignup: env.ALLOW_SIGNUP === 'true',
     production,

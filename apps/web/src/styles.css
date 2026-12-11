@@ -347,3 +347,5 @@ p.warn { color: var(--warn); }
 .members td .row { gap: 6px; flex-wrap: wrap; }
 .linkbox { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; background: #f4f6f8; padding: 8px 10px; border-radius: 6px; }
 .who a.acct { text-decoration: none; color: inherit; opacity: .8 } .who a.acct:hover, .who a.acct.on { opacity: 1; text-decoration: underline; }
+.card.danger { border-color: #f1c4c4; background: #fffafa; }
+.btn.danger.solid, form.danger .btn.danger { background: var(--bad); color: #fff; border-color: var(--bad); }

@@ -4,45 +4,158 @@ function scrypt(pw: string, salt: Buffer, len: number, opts: { N: number; r: num
   return new Promise((resolve, reject) => scryptCb(pw, salt, len, opts, (err, key) => (err ? reject(err) : resolve(key))));
 }
 
+/** Where wrapped data keys live (the data_keys table). */
+export interface KeyStore {
+  load(scope: string): Promise<{ version: number; wrapped: Buffer; master_id: string }[]>;
+  /** insert if (scope, version) is free; returns false if it was taken */
+  insert(scope: string, version: number, wrapped: Buffer, masterId: string): Promise<boolean>;
+}
+
+export const masterId = (k: Buffer) => createHash('sha256').update(k).digest('hex').slice(0, 12);
+
+function gcm(key: Buffer, aad: string, pt: Buffer): Buffer {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  c.setAAD(Buffer.from(aad));
+  const ct = Buffer.concat([c.update(pt), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]);
+}
+function ungcm(key: Buffer, aad: string, blob: Buffer): Buffer {
+  const d = createDecipheriv('aes-256-gcm', key, blob.subarray(0, 12));
+  d.setAAD(Buffer.from(aad));
+  d.setAuthTag(blob.subarray(12, 28));
+  return Buffer.concat([d.update(blob.subarray(28)), d.final()]);
+}
+
 /**
- * Field encryption for patient data: AES-256-GCM with a per-clinic key derived from the
- * master key (HKDF-SHA256). The record id is bound as associated data, so a ciphertext
- * cannot be moved to another record or clinic without failing authentication.
- * Layout: version(1) | iv(12) | tag(16) | ciphertext
+ * Field encryption for patient data: AES-256-GCM, envelope style.
+ *
+ * Each scope (a clinic id, or 'users' for sign-in secrets) has numbered 256-bit data keys,
+ * stored wrapped by the master key in the data_keys table. The record id is bound as
+ * associated data, so a ciphertext cannot be moved to another record without failing.
+ *
+ *   v2 layout: 0x02 | key version (uint32 BE) | iv(12) | tag(16) | ciphertext
+ *   v1 layout: 0x01 | iv(12) | tag(16) | ciphertext   (key derived from the master key with
+ *              HKDF; read-only, converted to v2 by `npm run keys -- rotate-data-key`)
+ *
+ * seal() and open() are synchronous: call `await ensure(scope)` once per request first
+ * (auth() does this for the request's clinic).
  */
 export class Vault {
-  readonly #master: Buffer;
-  readonly #keys = new Map<string, Buffer>();
-  constructor(masterKey: Buffer) {
-    if (masterKey.length !== 32) throw new Error('master key must be 32 bytes');
-    this.#master = masterKey;
+  readonly #masters: Buffer[];
+  readonly #store: KeyStore | undefined;
+  readonly #deks = new Map<string, { current: number; keys: Map<number, Buffer>; at: number }>();
+  readonly #v1 = new Map<string, Buffer[]>();
+  /**
+   * @param masterKey current master key (wraps new data keys)
+   * @param oldMasters previous master keys, still accepted for unwrapping during rotation
+   * @param store data key storage; without one, only the legacy v1 scheme is available
+   */
+  constructor(masterKey: Buffer, oldMasters: Buffer[] = [], store?: KeyStore) {
+    for (const k of [masterKey, ...oldMasters]) if (k.length !== 32) throw new Error('master keys must be 32 bytes');
+    this.#masters = [masterKey, ...oldMasters];
+    this.#store = store;
   }
-  #key(clinicId: string): Buffer {
-    let k = this.#keys.get(clinicId);
-    if (!k) {
-      k = Buffer.from(hkdfSync('sha256', this.#master, Buffer.from(clinicId), Buffer.from('vcp/clinic-data/v1'), 32));
-      this.#keys.set(clinicId, k);
-    }
+  get masterId() {
+    return masterId(this.#masters[0]!);
+  }
+  #master(id: string): Buffer {
+    const k = this.#masters.find((m) => masterId(m) === id);
+    if (!k) throw new Error(`data key was wrapped by master key ${id}, which is not configured (set MASTER_KEYS_OLD)`);
     return k;
   }
-  seal(clinicId: string, recordId: string, value: unknown): Buffer {
-    const iv = randomBytes(12);
-    const c = createCipheriv('aes-256-gcm', this.#key(clinicId), iv);
-    c.setAAD(Buffer.from(recordId));
-    const ct = Buffer.concat([c.update(JSON.stringify(value), 'utf8'), c.final()]);
-    return Buffer.concat([Buffer.from([1]), iv, c.getAuthTag(), ct]);
+  wrap(scope: string, version: number, dek: Buffer) {
+    return gcm(this.#masters[0]!, `vcp/dek/${scope}/${version}`, dek);
   }
-  open<T>(clinicId: string, recordId: string, blob: Buffer): T {
-    if (blob[0] !== 1) throw new Error('unknown ciphertext version');
-    const iv = blob.subarray(1, 13);
-    const tag = blob.subarray(13, 29);
-    const d = createDecipheriv('aes-256-gcm', this.#key(clinicId), iv);
-    d.setAAD(Buffer.from(recordId));
-    d.setAuthTag(tag);
-    const pt = Buffer.concat([d.update(blob.subarray(29)), d.final()]);
-    return JSON.parse(pt.toString('utf8')) as T;
+  unwrap(scope: string, version: number, wrapped: Buffer, mid: string) {
+    return ungcm(this.#master(mid), `vcp/dek/${scope}/${version}`, wrapped);
+  }
+  /** Load the scope's data keys (creating the first if none), refreshing every five minutes. */
+  async ensure(scope: string, force = false): Promise<void> {
+    const cached = this.#deks.get(scope);
+    if (!this.#store || (!force && cached && Date.now() - cached.at < 5 * 60_000)) return;
+    let rows = await this.#store.load(scope);
+    if (!rows.length) {
+      await this.#store.insert(scope, 1, this.wrap(scope, 1, randomBytes(32)), this.masterId);
+      rows = await this.#store.load(scope);
+    }
+    const keys = new Map(rows.map((r) => [r.version, this.unwrap(scope, r.version, r.wrapped, r.master_id)]));
+    this.#deks.set(scope, { current: Math.max(...keys.keys()), keys, at: Date.now() });
+  }
+  /** Add a new data key version for the scope and make it current. Returns the version. */
+  async addKey(scope: string): Promise<number> {
+    if (!this.#store) throw new Error('no key store');
+    await this.ensure(scope, true);
+    for (;;) {
+      const v = (this.#deks.get(scope)?.current ?? 0) + 1;
+      if (await this.#store.insert(scope, v, this.wrap(scope, v, randomBytes(32)), this.masterId)) {
+        await this.ensure(scope, true);
+        return v;
+      }
+      await this.ensure(scope, true);
+    }
+  }
+  /** Forget cached keys (after a rotation by another process, or when a clinic is deleted). */
+  forget(scope?: string) {
+    if (scope) this.#deks.delete(scope);
+    else this.#deks.clear();
+  }
+  currentVersion(scope: string): number | undefined {
+    return this.#deks.get(scope)?.current;
+  }
+  #v1Keys(scope: string): Buffer[] {
+    let ks = this.#v1.get(scope);
+    if (!ks) {
+      ks = this.#masters.map((m) => Buffer.from(hkdfSync('sha256', m, Buffer.from(scope), Buffer.from('vcp/clinic-data/v1'), 32)));
+      this.#v1.set(scope, ks);
+    }
+    return ks;
+  }
+  seal(scope: string, recordId: string, value: unknown): Buffer {
+    const pt = Buffer.from(JSON.stringify(value), 'utf8');
+    if (!this.#store) return Buffer.concat([Buffer.from([1]), gcm(this.#v1Keys(scope)[0]!, recordId, pt)]);
+    const d = this.#deks.get(scope);
+    if (!d) throw new Error(`data key for ${scope} not loaded: call vault.ensure() first`);
+    const head = Buffer.alloc(5);
+    head[0] = 2;
+    head.writeUInt32BE(d.current, 1);
+    return Buffer.concat([head, gcm(d.keys.get(d.current)!, recordId, pt)]);
+  }
+  open<T>(scope: string, recordId: string, blob: Buffer): T {
+    return JSON.parse(this.openRaw(scope, recordId, blob).toString('utf8')) as T;
+  }
+  openRaw(scope: string, recordId: string, blob: Buffer): Buffer {
+    if (blob[0] === 2) {
+      const v = blob.readUInt32BE(1);
+      const k = this.#deks.get(scope)?.keys.get(v);
+      if (!k) throw new Error(`data key ${scope} v${v} not loaded`);
+      return ungcm(k, recordId, blob.subarray(5));
+    }
+    if (blob[0] === 1) {
+      let last: unknown;
+      for (const k of this.#v1Keys(scope)) {
+        try {
+          return ungcm(k, recordId, blob.subarray(1));
+        } catch (e) {
+          last = e;
+        }
+      }
+      throw last;
+    }
+    throw new Error('unknown ciphertext version');
+  }
+  /** Key version of a ciphertext: 0 for legacy v1. */
+  static keyVersion(blob: Buffer): number {
+    return blob[0] === 2 ? blob.readUInt32BE(1) : 0;
   }
 }
+
+/** The data_keys table as a KeyStore. */
+export const pgKeyStore = (db: { query: (t: string, p?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> }): KeyStore => ({
+  load: async (scope) => (await db.query('select version, wrapped, master_id from data_keys where scope = $1 order by version', [scope])).rows,
+  insert: async (scope, version, wrapped, mid) =>
+    !!(await db.query('insert into data_keys(scope, version, wrapped, master_id) values ($1,$2,$3,$4) on conflict do nothing', [scope, version, wrapped, mid])).rowCount,
+});
 
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 

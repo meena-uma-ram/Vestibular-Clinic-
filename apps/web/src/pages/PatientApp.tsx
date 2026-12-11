@@ -123,7 +123,7 @@ export function PatientApp() {
       {tab === 'today' && (
         <>
           <div className="pcard">
-            <div className="pprog" aria-label={`${done} of ${p.exercises.length} exercises done today`}>
+            <div className="pprog" role="progressbar" aria-valuemin={0} aria-valuemax={p.exercises.length} aria-valuenow={done} aria-label="Exercises done today">
               <i style={{ width: `${(done / Math.max(1, p.exercises.length)) * 100}%` }} />
             </div>
             <p style={{ margin: '8px 0 0' }}>

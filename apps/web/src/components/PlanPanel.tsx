@@ -89,22 +89,23 @@ export function PlanPanel({ visitId, data, set, readOnly, ev }: Props) {
               .map(([k, e]) => {
                 const on = cp.rehab.exercises.includes(k);
                 return (
-                  <details key={k} className={`ex${on ? ' on' : ''}`}>
-                    <summary>
-                      <label onClick={(ev) => ev.stopPropagation()}>
-                        <input type="checkbox" checked={on} disabled={readOnly} onChange={(ev) => toggleExercise(k, ev.target.checked)} aria-label={`Include ${e.name}`} />
-                      </label>
-                      <span>{e.name}</span>
-                      {cp.rehab.suggested.includes(k) && <span className="tag ok">suggested</span>}
-                    </summary>
-                    <ol className="tight small">
-                      {(k === 'hab' && cp.rehab.habituationMoves.length ? [...e.how, `Movements: ${cp.rehab.habituationMoves.join('; ')}.`] : e.how).map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ol>
-                    {e.safety && <p className="small warn" style={{ margin: '4px 0' }}>Safety: {e.safety}</p>}
-                    <p className="small muted" style={{ margin: '4px 0' }}>Make it harder: {e.progress.join(' → ')}</p>
-                  </details>
+                  <div key={k} className={`ex${on ? ' on' : ''}`}>
+                    {/* the checkbox sits beside the expandable row, not inside its summary */}
+                    <input type="checkbox" checked={on} disabled={readOnly} onChange={(ev) => toggleExercise(k, ev.target.checked)} aria-label={`Include ${e.name}`} />
+                    <details>
+                      <summary>
+                        <span>{e.name}</span>
+                        {cp.rehab.suggested.includes(k) && <span className="tag ok">suggested</span>}
+                      </summary>
+                      <ol className="tight small">
+                        {(k === 'hab' && cp.rehab.habituationMoves.length ? [...e.how, `Movements: ${cp.rehab.habituationMoves.join('; ')}.`] : e.how).map((s) => (
+                          <li key={s}>{s}</li>
+                        ))}
+                      </ol>
+                      {e.safety && <p className="small warn" style={{ margin: '4px 0' }}>Safety: {e.safety}</p>}
+                      <p className="small muted" style={{ margin: '4px 0' }}>Make it harder: {e.progress.join(' → ')}</p>
+                    </details>
+                  </div>
                 );
               })}
           </div>

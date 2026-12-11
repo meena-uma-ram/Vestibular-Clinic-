@@ -95,9 +95,7 @@ function DocView({ doc }: { doc: ReportDoc }) {
   return (
     <article className={`rep${doc.kind === 'letter' ? ' letter' : ''}`}>
       {!doc.signature.signed && (
-        <div className="draftmark" aria-hidden="true">
-          DRAFT
-        </div>
+        <div className="draftmark" aria-hidden="true" />
       )}
       <header className="rhd">
         <div>

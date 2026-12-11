@@ -95,6 +95,9 @@ function ClinicApp({ route }: { route: string[] }) {
 
   return (
     <div className="shell">
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
+        Skip to content
+      </a>
       <header className="top">
         <a className="brand" href="#/patients">
           <span className="logo" aria-hidden>◎</span> Vestibular Clinic
@@ -134,7 +137,7 @@ function ClinicApp({ route }: { route: string[] }) {
           </button>
         </div>
       </header>
-      <main className="page">
+      <main className="page" id="main" tabIndex={-1}>
         <Suspense fallback={<div className="muted">Loading…</div>}>{page}</Suspense>
       </main>
       <footer className="foot muted noprint">

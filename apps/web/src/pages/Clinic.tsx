@@ -130,14 +130,14 @@ export function Clinic({ me }: { me: Me }) {
               }
             }}
           >
-            <input name="name" placeholder="Name" required />
-            <input name="email" type="email" placeholder="Email" required />
-            <select name="role" defaultValue="clinician">
+            <input name="name" placeholder="Name" aria-label="Name" required />
+            <input name="email" type="email" placeholder="Email" aria-label="Email" required />
+            <select name="role" defaultValue="clinician" aria-label="Role">
               <option value="clinician">Clinician</option>
               <option value="admin">Administrator</option>
               {me.clinicKind === 'teaching' && <option value="student">Student (read-only)</option>}
             </select>
-            <input name="password" type="password" placeholder="Initial password (new users)" minLength={12} autoComplete="new-password" />
+            <input name="password" type="password" placeholder="Initial password (new users)" aria-label="Initial password (new users)" minLength={12} autoComplete="new-password" />
             <button className="btn primary">Add</button>
             {err && <span className="error">{err}</span>}
           </form>

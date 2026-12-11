@@ -13,7 +13,8 @@
     "dev:api": "npm run dev -w @vcp/api",
     "dev:web": "npm run dev -w @vcp/web",
     "build": "npm run build --workspaces --if-present",
-    "vision-assets": "node scripts/fetch-vision-assets.mjs"
+    "vision-assets": "node scripts/fetch-vision-assets.mjs",
+    "a11y": "node tools/a11y-check.cjs"
   },
   "engines": {
     "node": ">=22"

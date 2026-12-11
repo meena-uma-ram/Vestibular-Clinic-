@@ -116,7 +116,8 @@ canvas.trace { width: 100%; height: 180px; background: #fff; border: 1px solid v
 .error { color: var(--bad); font-size: 14px; }
 
 /* case history */
-.field.na { opacity: 0.55; }
+.field.na { background: var(--sunk, #f7f9fa); border-radius: 8px; }
+.field.na .chip { border-style: dashed; }
 .field.flash { animation: flash 1.6s ease-out; border-radius: 8px; }
 @keyframes flash { 0% { background: var(--info-bg); } 100% { background: transparent; } }
 .field .hint { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -124,10 +125,10 @@ canvas.trace { width: 100%; height: 180px; background: #fff; border: 1px solid v
 .guide { border-color: var(--brand); background: var(--info-bg); }
 .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand); font-weight: 700; }
 .syn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.syn-b { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; opacity: 0.6; }
-.syn-b small { color: var(--muted); }
+.syn-b { border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; background: var(--sunk, #f7f9fa); color: #4a5560; }
+.syn-b small { color: #56616b; }
 .syn-b span { font-size: 12px; }
-.syn-b.on { opacity: 1; border-color: var(--brand); background: var(--info-bg); box-shadow: inset 3px 0 0 var(--brand); }
+.syn-b.on { border-style: solid; color: var(--ink); border-color: var(--brand); background: var(--info-bg); box-shadow: inset 3px 0 0 var(--brand); }
 ol.ddx { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; counter-reset: dx; }
 ol.ddx li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 ol.ddx li.urg { border-color: #f3b8b3; background: var(--bad-bg); }
@@ -178,7 +179,9 @@ ul.findings li.ok { border-color: var(--ok); } ul.findings li.warn { border-colo
 .problems li.off { opacity: 0.5; }
 .dose { background: var(--ok-bg, #eaf6ee); border-radius: 8px; padding: 8px 10px; margin: 8px 0; display: grid; gap: 2px; }
 .excat { margin-top: 10px; }
-.ex { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-top: 6px; }
+.ex { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-top: 6px; display: flex; gap: 8px; align-items: flex-start; }
+.ex > input { margin-top: 4px; }
+.ex > details { flex: 1; }
 .ex.on { border-color: var(--brand); }
 .ex summary { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .ex summary span:first-of-type { flex: 1; }
@@ -221,6 +224,7 @@ p.warn { color: var(--warn); }
 .rep .sig { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--line); }
 .rep .sig small, .rep .sig span { display: block; color: #555; font-size: 12.5px; }
 .rep .disc { color: #666; font-size: 11.5px; margin-top: 14px; }
+.rep .draftmark::before { content: 'DRAFT'; }
 .rep .draftmark { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 110px; font-weight: 800; color: rgba(180, 35, 24, 0.07); transform: rotate(-24deg); pointer-events: none; }
 @media print {
   @page { size: A4; margin: 14mm; }
@@ -232,7 +236,7 @@ p.warn { color: var(--warn); }
 }
 
 /* Learn: v85 canal colours and figure styles */
-:root { --surface: #fff; --sunk: #f7f9fa; --accent: var(--brand); --accent-soft: #e4edf8; --pc-soft: #efe9fb; --lc-soft: #e0f3f0; --ac-soft: #fbeee2; --ok-soft: var(--ok-bg); --warn-soft: var(--warn-bg); --bad-soft: var(--bad-bg); --skin: #e9c9a8; --iris: #6b4a2b; --sclera: #fbfbf8; --mono: ui-monospace, Menlo, monospace; --body: inherit; }
+:root { --surface: #fff; --sunk: #f7f9fa; --accent: var(--brand); --accent-soft: #e4edf8; --pc-soft: #fdeee6; --lc-soft: #e0f3f0; --ac-soft: #fbeee2; --ok-soft: var(--ok-bg); --warn-soft: var(--warn-bg); --bad-soft: var(--bad-bg); --skin: #e9c9a8; --iris: #6b4a2b; --sclera: #fbfbf8; --mono: ui-monospace, Menlo, monospace; --body: inherit; }
 .tabs a { padding: 9px 14px; color: var(--muted); border-bottom: 2px solid transparent; text-decoration: none; }
 .tabs a[aria-selected='true'] { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
 .learn .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
@@ -242,7 +246,7 @@ p.warn { color: var(--warn); }
 .learn th { background: var(--sunk); font-weight: 600; }
 .learn ul.clean { margin: 6px 0; padding-left: 18px; }
 .learn .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.tag.pc { color: var(--pc); background: var(--pc-soft); }
+.tag.pc { color: #9a3412; background: var(--pc-soft); }
 .tag.lc { color: var(--lc); background: var(--lc-soft); }
 .tag.ac { color: var(--ac); background: var(--ac-soft); }
 .tip { background: var(--sunk); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14px; }
@@ -349,3 +353,10 @@ p.warn { color: var(--warn); }
 .who a.acct { text-decoration: none; color: inherit; opacity: .8 } .who a.acct:hover, .who a.acct.on { opacity: 1; text-decoration: underline; }
 .card.danger { border-color: #f1c4c4; background: #fffafa; }
 .btn.danger.solid, form.danger .btn.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
+
+/* keyboard users: a clear focus ring everywhere, and a skip link past the top bar */
+:focus-visible { outline: 3px solid #1d6fd8; outline-offset: 2px; border-radius: 4px; }
+.chip:focus-visible, .btn:focus-visible { outline-offset: 3px; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: #fff; padding: 8px 12px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.skip:focus { top: 8px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

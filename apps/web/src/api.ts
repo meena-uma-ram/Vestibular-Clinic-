@@ -3,6 +3,7 @@ export class ApiError extends Error {
     readonly status: number,
     message: string,
     readonly issues?: { path: string; message: string }[],
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -16,7 +17,11 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? res.statusText, data?.issues);
+  if (!res.ok) {
+    // the clinic started requiring two-step sign-in mid-session: let the shell show the setup screen
+    if (res.status === 403 && data?.code === 'mfa_setup') dispatchEvent(new Event('vcp:mfa-setup'));
+    throw new ApiError(res.status, data?.error ?? res.statusText, data?.issues, data?.code);
+  }
   return data as T;
 }
 
@@ -28,7 +33,9 @@ export const api = {
 };
 
 export interface Me {
-  user: { id: string; name: string; email: string; profile?: { qualification?: string; regNo?: string } };
+  user: { id: string; name: string; email: string; mfa: boolean; profile?: { qualification?: string; regNo?: string } };
+  requireMfa: boolean;
+  mfaSetupNeeded: boolean;
   clinicProfile?: { address?: string; phone?: string };
   clinicId: string;
   role: 'admin' | 'clinician' | 'student';
@@ -61,3 +68,5 @@ export interface PatientListItem {
   lastSummary: Summary | null;
   identity: Identity;
 }
+
+export const errText = (x: unknown) => (x instanceof ApiError ? x.issues?.map((i) => i.message).join('; ') || x.message : 'Could not reach the server');

@@ -5,12 +5,14 @@ import { z } from 'zod';
 import { scoreAbc, scoreDhi, outcomeChange, DHI_MCID, type DhiAnswer } from '@vcp/engine';
 import type { Config } from './config.ts';
 import type { Db } from './db.ts';
-import { Vault, hashPassword, verifyPassword, newToken, hashToken } from './crypto.ts';
+import { Vault, hashPassword, verifyPassword, newToken, hashToken, verifyTotp, normaliseRecovery, weakPassword } from './crypto.ts';
+import { newScope, runInScope, endScope, scopedPool, setScopeClinic, type Scope } from './db.ts';
 import { dateSchema, identitySchema, visitDataSchema, type Identity, type VisitData } from './schemas.ts';
 import { evaluateVisit, summaryOf } from './evaluate.ts';
 import { TEACHING_CASES } from './teaching.ts';
 import { AssistantError } from './assistant.ts';
 import { registerHome } from './home.ts';
+import { registerSecurity } from './security.ts';
 
 type Profile = { qualification?: string; regNo?: string };
 type ClinicProfile = { address?: string; phone?: string };
@@ -22,20 +24,24 @@ export interface Ctx {
   role: Role;
   clinicKind: 'clinical' | 'teaching';
   tokenHash: string;
+  /** the clinic requires two-step sign-in and this session has not completed it */
+  mfaPending: boolean;
 }
 
 declare module 'fastify' {
   interface FastifyRequest {
     ctx?: Ctx;
+    scope?: Scope;
   }
 }
 
 const COOKIE = 'vcp_session';
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -49,10 +55,20 @@ export interface Deps {
   assistant?: (input: { evaluation: ReturnType<typeof evaluateVisit>; data: VisitData; question?: string }) => Promise<unknown>;
 }
 
-export async function buildApp({ config, db, assistant }: Deps): Promise<FastifyInstance> {
+export async function buildApp({ config, db: pool, assistant }: Deps): Promise<FastifyInstance> {
   const app = Fastify({ logger: config.production ? { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization'] } : false, bodyLimit: 2 * 1024 * 1024, trustProxy: config.production });
   const vault = new Vault(config.masterKey);
+  const db = scopedPool(pool);
   await app.register(cookie);
+
+  // every request gets its own scope; auth() binds it to the clinic (row-level security)
+  app.addHook('onRequest', (req, _reply, done) => {
+    const scope = newScope();
+    req.scope = scope;
+    runInScope(scope, done);
+  });
+  app.addHook('onResponse', async (req) => endScope(req.scope));
+  app.addHook('onRequestAbort', async (req) => endScope(req.scope));
 
   // ---------------------------------------------------------------- hardening
   app.addHook('onSend', async (req, reply) => {
@@ -67,7 +83,7 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
       throw new HttpError(415, 'JSON required');
   });
   app.setErrorHandler((err, req, reply) => {
-    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message });
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message, ...(err.code ? { code: err.code } : {}) });
     if (err instanceof z.ZodError) return reply.status(400).send({ error: 'Invalid input', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) return reply.status(status).send({ error: (err as Error).message });
@@ -86,27 +102,47 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     ]);
 
   // ---------------------------------------------------------------- sessions
-  const setSession = async (reply: FastifyReply, userId: string, clinicId: string) => {
+  const setSession = async (req: FastifyRequest, reply: FastifyReply, userId: string, clinicId: string, mfa: boolean) => {
     const token = newToken();
     const expires = new Date(Date.now() + config.sessionHours * 3600_000);
-    await db.query('insert into sessions(token_hash, user_id, clinic_id, expires_at) values ($1,$2,$3,$4)', [hashToken(token), userId, clinicId, expires]);
+    await db.query('insert into sessions(token_hash, user_id, clinic_id, expires_at, mfa, ip, user_agent) values ($1,$2,$3,$4,$5,$6,$7)', [
+      hashToken(token),
+      userId,
+      clinicId,
+      expires,
+      mfa,
+      req.ip,
+      String(req.headers['user-agent'] ?? '').slice(0, 300),
+    ]);
     reply.setCookie(COOKIE, token, { httpOnly: true, sameSite: 'strict', secure: config.production, path: '/', expires });
   };
 
-  async function auth(req: FastifyRequest): Promise<Ctx> {
+  /**
+   * Resolve the signed-in user. Sessions end after `idleMinutes` without use and at
+   * `sessionHours` regardless. If the clinic requires two-step sign-in and this session has
+   * not done it, only routes that pass allowSetup (setting it up, /api/me, sign-out) work.
+   */
+  async function auth(req: FastifyRequest, opts: { allowSetup?: boolean } = {}): Promise<Ctx> {
+    if (req.ctx) {
+      if (req.ctx.mfaPending && !opts.allowSetup) throw new HttpError(403, 'Set up two-step sign-in to continue', 'mfa_setup');
+      return req.ctx;
+    }
     const token = req.cookies[COOKIE];
     if (!token) throw new HttpError(401, 'Sign in required');
     const th = hashToken(token);
-    const r = await db.query<{ user_id: string; clinic_id: string; role: Role; kind: Ctx['clinicKind'] }>(
+    const r = await db.query<{ user_id: string; clinic_id: string; role: Role; kind: Ctx['clinicKind']; mfa: boolean; require_mfa: boolean }>(
       `update sessions s set last_seen = now() from memberships m, clinics c
-        where s.token_hash = $1 and s.expires_at > now() and m.user_id = s.user_id and m.clinic_id = s.clinic_id and c.id = s.clinic_id
-        returning s.user_id, s.clinic_id, m.role, c.kind`,
-      [th],
+        where s.token_hash = $1 and s.expires_at > now() and s.last_seen > now() - make_interval(mins => $2)
+          and m.user_id = s.user_id and m.clinic_id = s.clinic_id and c.id = s.clinic_id
+        returning s.user_id, s.clinic_id, m.role, c.kind, s.mfa, c.require_mfa`,
+      [th, config.idleMinutes],
     );
     const row = r.rows[0];
     if (!row) throw new HttpError(401, 'Session expired');
-    const ctx: Ctx = { userId: row.user_id, clinicId: row.clinic_id, role: row.role, clinicKind: row.kind, tokenHash: th };
+    const ctx: Ctx = { userId: row.user_id, clinicId: row.clinic_id, role: row.role, clinicKind: row.kind, tokenHash: th, mfaPending: row.require_mfa && !row.mfa };
     req.ctx = ctx;
+    setScopeClinic(ctx.clinicId);
+    if (ctx.mfaPending && !opts.allowSetup) throw new HttpError(403, 'Set up two-step sign-in to continue', 'mfa_setup');
     return ctx;
   }
   const can = {
@@ -136,10 +172,12 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
       const clinic = (await c.query<{ id: string }>('insert into clinics(name, kind) values ($1,$2) returning id', [b.clinicName, b.kind])).rows[0]!;
       const exists = (await c.query('select 1 from users where email = lower($1)', [b.email])).rowCount;
       if (exists) throw new HttpError(409, 'An account with this email already exists');
+      const weak = weakPassword(b.password, b.email);
+      if (weak) throw new HttpError(400, weak);
       const user = (await c.query<{ id: string }>('insert into users(email, name, password_hash) values (lower($1),$2,$3) returning id', [b.email, b.name, await hashPassword(b.password)])).rows[0]!;
       await c.query("insert into memberships(user_id, clinic_id, role) values ($1,$2,'admin')", [user.id, clinic.id]);
       await c.query('commit');
-      await setSession(reply, user.id, clinic.id);
+      await setSession(req, reply, user.id, clinic.id, false);
       await audit({ clinicId: clinic.id, userId: user.id }, 'clinic.create', 'clinic', clinic.id, req.ip);
       return reply.status(201).send({ clinicId: clinic.id });
     } catch (e) {
@@ -151,28 +189,57 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
   });
 
   app.post('/api/auth/login', async (req, reply) => {
-    const b = z.object({ email: z.string().max(200), password: z.string().max(200), clinicId: z.string().uuid().optional() }).parse(req.body);
+    const b = z.object({ email: z.string().max(200), password: z.string().max(200), code: z.string().max(40).optional(), clinicId: z.string().uuid().optional() }).parse(req.body);
     const key = throttleKey(b.email, req.ip);
     const f = failures.get(key);
     if (f && f.n >= 8 && f.until > Date.now()) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
-    const u = (await db.query<{ id: string; password_hash: string }>('select id, password_hash from users where email = lower($1)', [b.email])).rows[0];
+    const u = (
+      await db.query<{ id: string; password_hash: string; totp_enc: Buffer | null; totp_last_step: string | null; recovery_hashes: string[] }>(
+        'select id, password_hash, totp_enc, totp_last_step, recovery_hashes from users where email = lower($1)',
+        [b.email],
+      )
+    ).rows[0];
     const ok = u ? await verifyPassword(b.password, u.password_hash) : await verifyPassword(b.password, 'scrypt$32768$8$1$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
     if (!u || !ok) {
       failures.set(key, { n: (f && f.until > Date.now() ? f.n : 0) + 1, until: Date.now() + 15 * 60_000 });
       await audit(undefined, 'auth.login_failed', 'user', u?.id, req.ip);
       throw new HttpError(401, 'Email or password is wrong');
     }
+    // two-step sign-in: a 6-digit code from the authenticator app, or a single-use recovery code
+    let mfa = false;
+    if (u.totp_enc) {
+      if (!b.code) return { mfaRequired: true };
+      const code = b.code.replace(/\s/g, '');
+      const secret = vault.open<string>('users', u.id, u.totp_enc);
+      const step = verifyTotp(secret, code);
+      if (step !== null && step > Number(u.totp_last_step ?? -1)) {
+        await db.query('update users set totp_last_step = $1 where id = $2', [step, u.id]);
+        mfa = true;
+      } else {
+        const h = hashToken(normaliseRecovery(code));
+        const used = await db.query('update users set recovery_hashes = array_remove(recovery_hashes, $1) where id = $2 and $1 = any(recovery_hashes)', [h, u.id]);
+        if (used.rowCount) {
+          mfa = true;
+          await audit({ userId: u.id }, 'auth.recovery_code_used', 'user', u.id, req.ip);
+        }
+      }
+      if (!mfa) {
+        failures.set(key, { n: (f && f.until > Date.now() ? f.n : 0) + 1, until: Date.now() + 15 * 60_000 });
+        await audit(undefined, 'auth.mfa_failed', 'user', u.id, req.ip);
+        throw new HttpError(401, 'That code is not right. Check the time on your phone, or use a recovery code.', 'mfa_code');
+      }
+    }
     failures.delete(key);
     const ms = (await db.query<{ clinic_id: string }>('select clinic_id from memberships where user_id = $1 order by created_at', [u.id])).rows;
     const clinicId = b.clinicId ? ms.find((m) => m.clinic_id === b.clinicId)?.clinic_id : ms[0]?.clinic_id;
     if (!clinicId) throw new HttpError(403, 'No access to this clinic');
-    await setSession(reply, u.id, clinicId);
-    await audit({ clinicId, userId: u.id }, 'auth.login', 'user', u.id, req.ip);
+    await setSession(req, reply, u.id, clinicId, mfa);
+    await audit({ clinicId, userId: u.id }, mfa ? 'auth.login_mfa' : 'auth.login', 'user', u.id, req.ip);
     return { ok: true };
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
-    const ctx = await auth(req).catch(() => undefined);
+    const ctx = await auth(req, { allowSetup: true }).catch(() => undefined);
     if (ctx) {
       await db.query('delete from sessions where token_hash = $1', [ctx.tokenHash]);
       await audit(ctx, 'auth.logout');
@@ -182,25 +249,41 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
   });
 
   app.get('/api/me', async (req) => {
-    const ctx = await auth(req);
-    const u = (await db.query<{ email: string; name: string }>('select email, name from users where id = $1', [ctx.userId])).rows[0]!;
+    const ctx = await auth(req, { allowSetup: true });
+    const u = (await db.query<{ email: string; name: string; mfa: boolean }>('select email, name, totp_enc is not null as mfa from users where id = $1', [ctx.userId])).rows[0]!;
     const clinics = (
       await db.query<{ id: string; name: string; kind: string; role: Role }>(
         'select c.id, c.name, c.kind, m.role from memberships m join clinics c on c.id = m.clinic_id where m.user_id = $1 order by c.name',
         [ctx.userId],
       )
     ).rows;
-    const prof = (await db.query<{ up: Profile; cp: ClinicProfile }>('select u.profile up, c.profile cp from users u, clinics c where u.id = $1 and c.id = $2', [ctx.userId, ctx.clinicId])).rows[0]!;
-    return { user: { id: ctx.userId, ...u, profile: prof.up }, clinicId: ctx.clinicId, clinicProfile: prof.cp, role: ctx.role, clinicKind: ctx.clinicKind, clinics, assistant: !!assistant };
+    const prof = (
+      await db.query<{ up: Profile; cp: ClinicProfile; require_mfa: boolean }>('select u.profile up, c.profile cp, c.require_mfa from users u, clinics c where u.id = $1 and c.id = $2', [
+        ctx.userId,
+        ctx.clinicId,
+      ])
+    ).rows[0]!;
+    return {
+      user: { id: ctx.userId, ...u, profile: prof.up },
+      clinicId: ctx.clinicId,
+      clinicProfile: prof.cp,
+      requireMfa: prof.require_mfa,
+      mfaSetupNeeded: ctx.mfaPending,
+      role: ctx.role,
+      clinicKind: ctx.clinicKind,
+      clinics,
+      assistant: !!assistant,
+    };
   });
 
   app.post('/api/auth/switch-clinic', async (req, reply) => {
-    const ctx = await auth(req);
+    const ctx = await auth(req, { allowSetup: true });
     const b = z.object({ clinicId: z.string().uuid() }).parse(req.body);
     const m = await db.query('select 1 from memberships where user_id = $1 and clinic_id = $2', [ctx.userId, b.clinicId]);
     if (!m.rowCount) throw new HttpError(403, 'No access to this clinic');
+    const cur = (await db.query<{ mfa: boolean }>('select mfa from sessions where token_hash = $1', [ctx.tokenHash])).rows[0];
     await db.query('delete from sessions where token_hash = $1', [ctx.tokenHash]);
-    await setSession(reply, ctx.userId, b.clinicId);
+    await setSession(req, reply, ctx.userId, b.clinicId, !!cur?.mfa);
     return { ok: true };
   });
 
@@ -227,7 +310,12 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     const ctx = await auth(req);
     can.admin(ctx);
     return (
-      await db.query('select u.id, u.name, u.email, m.role from memberships m join users u on u.id = m.user_id where m.clinic_id = $1 order by u.name', [ctx.clinicId])
+      await db.query(
+        `select u.id, u.name, u.email, m.role, u.totp_enc is not null as mfa,
+                (select max(s.last_seen) from sessions s where s.user_id = u.id and s.clinic_id = m.clinic_id) as last_seen
+           from memberships m join users u on u.id = m.user_id where m.clinic_id = $1 order by u.name`,
+        [ctx.clinicId],
+      )
     ).rows;
   });
 
@@ -241,6 +329,8 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     let u = (await db.query<{ id: string }>('select id from users where email = lower($1)', [b.email])).rows[0];
     if (!u) {
       if (!b.password) throw new HttpError(400, 'New user: set an initial password (12+ characters)');
+      const weak = weakPassword(b.password, b.email);
+      if (weak) throw new HttpError(400, weak);
       u = (await db.query<{ id: string }>('insert into users(email, name, password_hash) values (lower($1),$2,$3) returning id', [b.email, b.name, await hashPassword(b.password)])).rows[0]!;
     }
     await db.query('insert into memberships(user_id, clinic_id, role) values ($1,$2,$3) on conflict (user_id, clinic_id) do update set role = excluded.role', [u.id, ctx.clinicId, b.role]);
@@ -576,6 +666,7 @@ export async function buildApp({ config, db, assistant }: Deps): Promise<Fastify
     return { added: n };
   });
 
+  registerSecurity(app, { db, vault, config, auth, audit, can, cookie: COOKIE, httpError: (s, m, c) => new HttpError(s, m, c) });
   registerHome(app, { db, vault, auth, audit, canWrite: can.write, loadPatient, loadVisit, httpError: (s, m) => new HttpError(s, m) });
 
   return app;

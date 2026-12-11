@@ -72,5 +72,17 @@ npm test
 
 - Patient identity and visit findings are encrypted with keys derived from `MASTER_KEY`. Losing the key makes the data unreadable; keep it in a secrets manager and back it up separately from the database.
 - Without `MASTER_KEY` the server uses a public development key and warns at start-up. Never store real patients that way.
-- Sessions are httpOnly, SameSite=Strict cookies; state-changing requests must be JSON; login attempts are throttled.
+- Sessions are httpOnly, SameSite=Strict cookies; state-changing requests must be JSON; login attempts are throttled. Sessions end after `IDLE_MINUTES` without activity (default 30) and after `SESSION_HOURS` (default 12). Each user can see where they are signed in and sign other devices out.
+- **Two-step sign-in** with any authenticator app (TOTP), plus ten single-use recovery codes. A clinic administrator can require it for everyone; members without it can then only set it up. Turn it on for clinics with real patients.
+- **Passwords**: 12+ characters, common passwords refused, stored with scrypt. Users change their own; administrators issue a one-hour, single-use reset link (there is no email sending yet, so the administrator passes the link on). Changing or resetting a password signs out the other sessions.
+- **Row-level security**: the patient, visit, outcome and home-program tables have Postgres policies tied to the clinic of the signed-in request, so a query that forgot its clinic filter still returns nothing from other clinics. This only works if the API connects as a role that is **not a superuser and does not have BYPASSRLS**. Set it up once:
+
+  ```sql
+  create role vcp_app login password '…' nosuperuser nobypassrls;
+  grant usage on schema public to vcp_app;
+  grant select, insert, update, delete on all tables in schema public to vcp_app;
+  grant usage on all sequences in schema public to vcp_app;
+  ```
+
+  Run migrations as the owner role, and the server with `DATABASE_URL` pointing at `vcp_app`. Run the grants again after migrations that add tables. Backups (`pg_dump`) must run as the owner or a superuser.
 - The AI assistant sends only structured findings and an age band. Before enabling it with real patients, the clinic needs data-processing terms with Anthropic that cover health data in its jurisdiction.

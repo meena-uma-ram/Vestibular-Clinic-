@@ -340,3 +340,10 @@ p.warn { color: var(--warn); }
 .pq { border: 0; padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line); }
 .pq legend { padding: 0 0 6px; font-size: 15px; }
 .papp .chip { padding: 8px 14px; font-size: 15px; }
+
+/* account security */
+.callout { background: var(--warn-bg); color: #5c3b00; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.codes { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #f4f6f8; padding: 12px 14px; border-radius: 8px; columns: 2; font-size: 15px; margin: 0; }
+.members td .row { gap: 6px; flex-wrap: wrap; }
+.linkbox { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; background: #f4f6f8; padding: 8px 10px; border-radius: 6px; }
+.who a.acct { text-decoration: none; color: inherit; opacity: .8 } .who a.acct:hover, .who a.acct.on { opacity: 1; text-decoration: underline; }

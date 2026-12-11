@@ -5,6 +5,8 @@ export function Login({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<'login' | 'create'>('login');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // after a correct password, accounts with two-step sign-in are asked for a code
+  const [pending, setPending] = useState<{ email: string; password: string } | null>(null);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -12,15 +14,43 @@ export function Login({ onDone }: { onDone: () => void }) {
     setErr('');
     setBusy(true);
     try {
-      if (mode === 'login') await api.post('/api/auth/login', { email: f.email, password: f.password });
-      else await api.post('/api/auth/register-clinic', { clinicName: f.clinicName, kind: f.kind, name: f.name, email: f.email, password: f.password });
+      if (pending) {
+        await api.post('/api/auth/login', { ...pending, code: f.code });
+      } else if (mode === 'login') {
+        const r = await api.post<{ ok?: boolean; mfaRequired?: boolean }>('/api/auth/login', { email: f.email, password: f.password });
+        if (r.mfaRequired) {
+          setPending({ email: f.email!, password: f.password! });
+          return;
+        }
+      } else await api.post('/api/auth/register-clinic', { clinicName: f.clinicName, kind: f.kind, name: f.name, email: f.email, password: f.password });
       onDone();
     } catch (x) {
-      setErr(x instanceof ApiError ? (x.issues?.map((i) => `${i.path}: ${i.message}`).join('; ') || x.message) : 'Could not reach the server');
+      setErr(x instanceof ApiError ? (x.issues?.map((i) => i.message).join('; ') || x.message) : 'Could not reach the server');
     } finally {
       setBusy(false);
     }
   };
+
+  if (pending)
+    return (
+      <div className="center">
+        <form className="card stack" style={{ width: 380 }} onSubmit={submit}>
+          <div>
+            <h1>Two-step sign-in</h1>
+            <p className="muted small" style={{ margin: 0 }}>Enter the 6-digit code from your authenticator app. Lost your phone? Enter one of your recovery codes.</p>
+          </div>
+          <label className="f">
+            Code
+            <input name="code" required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={20} pattern="[0-9A-Za-z\- ]{6,20}" />
+          </label>
+          {err && <div className="error" role="alert">{err}</div>}
+          <button className="btn primary" disabled={busy}>Verify</button>
+          <button type="button" className="btn ghost small" onClick={() => { setPending(null); setErr(''); }}>
+            Back
+          </button>
+        </form>
+      </div>
+    );
 
   return (
     <div className="center">

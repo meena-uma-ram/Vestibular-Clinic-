@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, type Me } from '../api.ts';
+import { api, ApiError, errText, type Me } from '../api.ts';
 
 interface Stats {
   patients: number;
@@ -11,6 +11,8 @@ interface Member {
   name: string;
   email: string;
   role: string;
+  mfa: boolean;
+  last_seen: string | null;
 }
 interface AuditRow {
   at: string;
@@ -94,21 +96,21 @@ export function Clinic({ me }: { me: Me }) {
       {admin && (
         <div className="card stack">
           <h2>Team</h2>
-          <table className="list">
+          <RequireMfa me={me} members={members} />
+          <table className="list members">
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
+                <th>Two-step</th>
+                <th>Last active</th>
+                <th />
               </tr>
             </thead>
             <tbody>
               {members.map((m) => (
-                <tr key={m.id}>
-                  <td>{m.name}</td>
-                  <td>{m.email}</td>
-                  <td>{m.role}</td>
-                </tr>
+                <MemberRow key={m.id} m={m} self={m.id === me.user.id} onChange={load} />
               ))}
             </tbody>
           </table>
@@ -202,5 +204,109 @@ function ProfileForm({ title, fields, initial, url }: { title: string; fields: [
         {msg && <span className="small muted" role="status">{msg}</span>}
       </div>
     </form>
+  );
+}
+
+function RequireMfa({ me, members }: { me: Me; members: Member[] }) {
+  const [on, setOn] = useState(me.requireMfa);
+  const [err, setErr] = useState('');
+  const without = members.filter((m) => !m.mfa).length;
+  return (
+    <div className={on ? 'small' : 'callout'}>
+      <label className="row" style={{ gap: 8 }}>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={async (e) => {
+            const v = e.target.checked;
+            setErr('');
+            try {
+              await api.put('/api/clinic/security', { requireMfa: v });
+              setOn(v);
+            } catch (x) {
+              setErr(errText(x));
+            }
+          }}
+        />
+        <b>Require two-step sign-in for everyone in this clinic</b>
+      </label>
+      <div className="small" style={{ marginTop: 4 }}>
+        {on
+          ? `Members without it must set it up at their next request. ${without ? `${without} member(s) have not set it up yet.` : 'Everyone has set it up.'}`
+          : me.clinicKind === 'clinical'
+            ? 'Strongly recommended for clinics with real patient records. Turn it on for your own account first (your account page).'
+            : 'Optional for teaching clinics.'}
+      </div>
+      {err && <div className="error" role="alert">{err}</div>}
+    </div>
+  );
+}
+
+function MemberRow({ m, self, onChange }: { m: Member; self: boolean; onChange: () => void }) {
+  const [link, setLink] = useState('');
+  const [msg, setMsg] = useState('');
+  const act = async (fn: () => Promise<unknown>, done: string) => {
+    setMsg('');
+    try {
+      await fn();
+      setMsg(done);
+      onChange();
+    } catch (x) {
+      setMsg(errText(x));
+    }
+  };
+  return (
+    <>
+      <tr>
+        <td>{m.name}{self && <span className="muted"> (you)</span>}</td>
+        <td>{m.email}</td>
+        <td>{m.role}</td>
+        <td>{m.mfa ? <span className="tag ok">On</span> : <span className="tag warn">Off</span>}</td>
+        <td className="small muted">{m.last_seen ? new Date(m.last_seen).toLocaleString() : 'Never'}</td>
+        <td>
+          {!self && (
+            <div className="row">
+              <button
+                className="btn ghost small"
+                onClick={() =>
+                  act(async () => {
+                    const r = await api.post<{ token: string }>(`/api/clinic/members/${m.id}/reset-link`);
+                    setLink(`${location.origin}${location.pathname}#/reset/${r.token}`);
+                  }, '')
+                }
+              >
+                Password reset link
+              </button>
+              {m.mfa && (
+                <button className="btn ghost small" onClick={() => confirm(`Turn off two-step sign-in for ${m.name}? Use this when they have lost their phone and recovery codes.`) && act(() => api.post(`/api/clinic/members/${m.id}/reset-mfa`), 'Two-step sign-in reset')}>
+                  Reset two-step
+                </button>
+              )}
+              <button className="btn ghost small" onClick={() => act(() => api.post(`/api/clinic/members/${m.id}/sign-out`), 'Signed out')}>
+                Sign out
+              </button>
+              <button className="btn ghost small" onClick={() => confirm(`Remove ${m.name} from this clinic?`) && act(() => api.del(`/api/clinic/members/${m.id}`), 'Removed')}>
+                Remove
+              </button>
+            </div>
+          )}
+          {msg && <div className="small" role="status">{msg}</div>}
+        </td>
+      </tr>
+      {link && (
+        <tr>
+          <td colSpan={6}>
+            <div className="small">
+              Give this link to {m.name} privately (in person or a secure message). It works once, for one hour. It is not shown again.
+            </div>
+            <div className="row" style={{ marginTop: 4 }}>
+              <span className="linkbox" style={{ flex: 1 }}>{link}</span>
+              <button className="btn small" onClick={() => navigator.clipboard?.writeText(link)}>Copy</button>
+              <button className="btn ghost small" onClick={() => setLink('')}>Hide</button>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

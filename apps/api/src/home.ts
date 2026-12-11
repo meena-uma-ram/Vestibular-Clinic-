@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { carePlan, evaluateVisit, plan as px, scoreAbc, scoreDhi, type DhiAnswer } from '@vcp/engine';
+import { setScopeClinic } from './db.ts';
 import { hashToken, newToken, type Vault } from './crypto.ts';
 import type { Db } from './db.ts';
 import type { VisitData } from './schemas.ts';
@@ -186,16 +187,26 @@ export function registerHome(app: FastifyInstance, d: HomeDeps) {
     const f = failures.get(ip);
     if (f && f.n >= 20 && f.until > Date.now()) throw d.httpError(429, 'Too many attempts. Try again later.');
     const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(String(req.headers.authorization ?? ''));
-    const r = m
+    // patient_links has no row-level security (it holds only token hashes and ids): find the
+    // clinic first, then bind the request to it before reading the program.
+    const link = m
       ? (
-          await db.query<{ program_id: string; clinic_id: string; patient_id: string; program_enc: Buffer; token_hash: string }>(
-            `select l.program_id, l.clinic_id, p.patient_id, p.program_enc, l.token_hash
-               from patient_links l join home_programs p on p.id = l.program_id
-              where l.token_hash = $1 and l.revoked_at is null and l.expires_at > now() and p.active`,
+          await db.query<{ program_id: string; clinic_id: string; token_hash: string }>(
+            'select program_id, clinic_id, token_hash from patient_links where token_hash = $1 and revoked_at is null and expires_at > now()',
             [hashToken(m[1]!)],
           )
         ).rows[0]
       : undefined;
+    if (link) setScopeClinic(link.clinic_id);
+    const prog = link
+      ? (
+          await db.query<{ patient_id: string; program_enc: Buffer }>('select patient_id, program_enc from home_programs where id = $1 and clinic_id = $2 and active', [
+            link.program_id,
+            link.clinic_id,
+          ])
+        ).rows[0]
+      : undefined;
+    const r = link && prog ? { ...link, ...prog } : undefined;
     if (!r) {
       failures.set(ip, { n: (f && f.until > Date.now() ? f.n : 0) + 1, until: Date.now() + 15 * 60_000 });
       throw d.httpError(401, 'This link is not valid any more. Ask your clinic for a new one.');

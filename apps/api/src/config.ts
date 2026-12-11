@@ -6,6 +6,8 @@ export interface Config {
   production: boolean;
   anthropicApiKey: string | undefined;
   sessionHours: number;
+  /** sign out after this many minutes without activity */
+  idleMinutes: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -30,5 +32,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     production,
     anthropicApiKey: env.ANTHROPIC_API_KEY || undefined,
     sessionHours: Number(env.SESSION_HOURS ?? 12),
+    idleMinutes: Number(env.IDLE_MINUTES ?? 30),
   };
 }

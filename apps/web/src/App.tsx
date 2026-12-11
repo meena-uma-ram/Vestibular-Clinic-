@@ -6,6 +6,7 @@ import { Patient } from './pages/Patient.tsx';
 import { Visit } from './pages/Visit.tsx';
 import { Clinic } from './pages/Clinic.tsx';
 import { Report } from './pages/Report.tsx';
+import { Learn } from './pages/Learn.tsx';
 
 /** Tiny hash router: #/patients, #/patients/:id, #/visits/:id, #/visits/:id/report, #/clinic */
 function useRoute() {
@@ -43,6 +44,7 @@ export function App() {
   else if (section === 'visits' && id && sub === 'report') page = <Report id={id} />;
   else if (section === 'visits' && id) page = <Visit id={id} me={me} />;
   else if (section === 'clinic') page = <Clinic me={me} />;
+  else if (section === 'learn') page = <Learn section={id?.split('?')[0]} />;
   else page = <Patients me={me} />;
 
   return (
@@ -52,7 +54,8 @@ export function App() {
           <span className="logo" aria-hidden>◎</span> Vestibular Clinic
         </a>
         <nav>
-          <a href="#/patients" className={section !== 'clinic' ? 'on' : ''}>Patients</a>
+          <a href="#/patients" className={section !== 'clinic' && section !== 'learn' ? 'on' : ''}>Patients</a>
+          <a href="#/learn" className={section === 'learn' ? 'on' : ''}>Learn</a>
           <a href="#/clinic" className={section === 'clinic' ? 'on' : ''}>Clinic</a>
         </nav>
         <div className="who">

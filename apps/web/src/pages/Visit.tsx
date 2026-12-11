@@ -8,6 +8,7 @@ import { VideoPanel } from '../components/VideoPanel.tsx';
 import { AssistantPanel } from '../components/AssistantPanel.tsx';
 import { HistoryPanel, HistoryResult } from '../components/HistoryPanel.tsx';
 import { TestsPanel, TestsResult } from '../components/TestsPanel.tsx';
+import { ProformaPanel, ProformaResult } from '../components/ProformaPanel.tsx';
 
 interface VisitResp {
   id: string;
@@ -18,9 +19,10 @@ interface VisitResp {
   data: VisitData;
 }
 
-type Tab = 'history' | 'tests' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
+type Tab = 'history' | 'proforma' | 'tests' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
 const TABS: [Tab, string][] = [
   ['history', 'Case history'],
+  ['proforma', 'Complaint proforma'],
   ['tests', 'Tests & imaging'],
   ['positional', 'Positional tests (BPPV)'],
   ['hints', 'Acute dizziness (HINTS+)'],
@@ -140,6 +142,7 @@ export function Visit({ id, me }: { id: string; me: Me }) {
             ))}
           </div>
           {tab === 'history' && <HistoryPanel data={data} set={set} readOnly={readOnly} focus={focus} />}
+          {tab === 'proforma' && <ProformaPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'tests' && <TestsPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
@@ -178,6 +181,8 @@ export function Visit({ id, me }: { id: string; me: Me }) {
               }}
               onOpenPositional={() => setTab('positional')}
             />
+          ) : tab === 'proforma' ? (
+            <ProformaResult data={data} />
           ) : tab === 'tests' ? (
             <TestsResult ev={ev} />
           ) : (

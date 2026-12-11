@@ -162,3 +162,13 @@ ul.findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direc
 ul.findings li { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
 ul.findings li.ok { border-color: var(--ok); } ul.findings li.warn { border-color: var(--warn); } ul.findings li.bad { border-color: var(--bad); color: var(--bad); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Proformas */
+.pf-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+.pf-pick:hover:not(:disabled) { border-color: var(--brand); }
+.pf-pick.suggested { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.pf-guided { border-left: 3px solid var(--brand); }
+.grid-row { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 8px; align-items: start; }
+.linkish { background: none; border: 0; padding: 0 0 0 8px; color: var(--brand); cursor: pointer; font: inherit; font-size: 0.85em; text-decoration: underline; }
+.chip.abn[aria-pressed='true'] { background: var(--bad-bg, #fde8e8); border-color: var(--bad, #b42318); color: var(--bad, #b42318); }
+@media (max-width: 640px) { .grid-row { grid-template-columns: 1fr; } }

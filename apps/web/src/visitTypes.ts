@@ -19,6 +19,7 @@ export interface VisitData {
   complaint: string;
   history: CaseHistory;
   tests: TestResults;
+  proforma?: { cx: 'avs' | 'rsv' | 'walk'; a: Record<string, string | number | string[]>; skip?: Record<string, boolean> };
   age?: number;
   severeFalls?: boolean;
   precautions: Precaution[];

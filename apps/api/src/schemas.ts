@@ -164,6 +164,15 @@ export const visitDataSchema = z
     chosenCandidate: z.string().max(20).optional(),
     hints: hintsSchema.optional(),
     tests: testsSchema.default({}),
+    // proforma answers: option labels, numbers or short text keyed by question id
+    proforma: z
+      .object({
+        cx: z.enum(['avs', 'rsv', 'walk']),
+        a: z.record(z.string().regex(/^[a-zA-Z0-9_]{1,40}$/), z.union([z.string().max(500), z.number(), z.array(z.string().max(200)).max(20)])).refine((r) => Object.keys(r).length <= 400 && !Object.keys(r).some((k) => k === 'name' || k === 'mrn'), 'Proforma answers must not hold the name or record number'),
+        skip: z.record(z.string().max(40), z.boolean()).optional(),
+      })
+      .strict()
+      .optional(),
     vog: z.array(vogSchema).max(20).default([]),
     treatmentLog: z
       .array(z.object({ at: z.string().max(40), maneuver: z.string().max(40), side: z.enum(['R', 'L']).nullable(), result: z.string().max(500) }).strict())

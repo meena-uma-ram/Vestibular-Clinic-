@@ -3,6 +3,7 @@
 import { findCanal, flagsOf, planFor, type PositionalFindings, type Precaution, type TreatmentPlan } from './bppv.ts';
 import { differential, syndrome, type CaseHistory } from './history.ts';
 import { interpretFindings, type Interpretation, type TestResults } from './findings.ts';
+import { proformaEvidence, type ProformaState } from './proforma.ts';
 import { interpretHints, gate as hintsGate, type GateAnswers, type HintsExam } from './hints.ts';
 
 /** The parts of a visit record the engine reads. */
@@ -16,6 +17,7 @@ export interface VisitInput {
   hints?: { gate: GateAnswers; exam: HintsExam };
   history: CaseHistory;
   tests: TestResults;
+  proforma?: ProformaState;
 }
 type VisitData = VisitInput;
 
@@ -72,7 +74,7 @@ export function evaluateVisit(d: VisitData): VisitEvaluation {
   if (finder.unexplained) alerts.push('The positional findings fit no single canal pattern: check the recordings; consider a central cause.');
   if (finder.working.some((c) => c.refer)) alerts.push('Positional findings need referral (possible central cause).');
   const h = { ...d.history, ...(d.age != null ? { age: d.age } : {}) };
-  const ddx = differential(h, interp.evidence);
+  const ddx = differential(h, [...interp.evidence, ...proformaEvidence(d.proforma)]);
   const syn = syndrome(h);
   const urgent = ddx.filter((c) => c.urgent && c.score >= 4);
   if (syn === 'red') alerts.push('History: neurological symptoms: treat as central until proven otherwise.');

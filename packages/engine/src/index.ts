@@ -12,3 +12,4 @@ export { interpretFindings } from './findings.ts';
 export type { TestResults, Interpretation } from './findings.ts';
 export { evaluateVisit, summaryOf, testContext } from './visit.ts';
 export type { VisitInput, VisitEvaluation } from './visit.ts';
+export * as proforma from './proforma.ts';

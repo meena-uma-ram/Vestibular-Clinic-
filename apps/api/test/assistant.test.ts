@@ -67,3 +67,15 @@ describe('test results in the evaluation', () => {
     expect(visitDataSchema.safeParse({ tests: { audiogram: { R: { ac: { 750: 20 } } } } }).success).toBe(false);
   });
 });
+
+describe('proforma in the assistant payload', () => {
+  it('refuses name and record number, and drops free text from the AI payload', () => {
+    expect(() => visitDataSchema.parse({ proforma: { cx: 'avs', a: { name: 'Jane Secret' } } })).toThrow();
+    expect(() => visitDataSchema.parse({ proforma: { cx: 'avs', a: { mrn: 'MRN-998877' } } })).toThrow();
+    const data = visitDataSchema.parse({ proforma: { cx: 'avs', a: { bp: 'Seen by Dr Secret 130/80', age: 63, hit: 'Normal', nys: 'Nystagmus seen', tm_R: 'Vesicles' } } });
+    const payload = JSON.stringify(deidentify(data, evaluateVisit(data)));
+    expect(payload).not.toMatch(/Secret/);
+    expect(payload).toContain('Vesicles');
+    expect(payload).toContain('Nystagmus seen');
+  });
+});

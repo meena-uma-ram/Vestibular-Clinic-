@@ -58,6 +58,19 @@ How to work:
 - You support the clinician's judgement; you do not make the diagnosis.`;
 
 /** Build the de-identified payload. Exported for tests: nothing identifying may leave the server. */
+import { proforma as pfx } from '@vcp/engine';
+
+function proformaStructured(p: NonNullable<VisitData['proforma']>) {
+  const q = new Map(pfx.PF[p.cx].sec.flatMap((s) => s.items).map((i) => [i.id, i]));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(p.a)) {
+    const item = q.get(k.replace(/_(R|L|[a-zA-Z0-9]+)$/, '')) ?? q.get(k);
+    if (!item || item.txt || item.num) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
   const ageBand = data.age == null ? null : data.age >= 90 ? '90+' : `${Math.floor(data.age / 10) * 10}–${Math.floor(data.age / 10) * 10 + 9}`;
   return {
@@ -66,6 +79,8 @@ export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
     caseHistory: data.history,
     positional: data.positional,
     // numbers and option ids only; the imaging date is left out
+    // proforma: structured answers only; free-text fields (name, MRN, notes, medicines) are dropped
+    proforma: data.proforma ? { complaint: data.proforma.cx, answers: proformaStructured(data.proforma) } : null,
     testResults: { ...data.tests, ...(data.tests.imaging ? { imaging: { ...data.tests.imaging, date: undefined } } : {}) },
     hints: data.hints ?? null,
     videoOculography: data.vog.map((v) => ({

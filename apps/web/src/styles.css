@@ -135,3 +135,30 @@ ol.ddx small { font-size: 12.5px; }
 ol.ddx small.against { color: var(--warn); }
 .meter { height: 5px; background: #eef2f5; border-radius: 3px; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--brand); }
+
+/* tests */
+.subtabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.subtabs .chip[aria-selected='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip.derived { border-style: dashed; border-color: var(--brand); color: var(--brand); background: var(--info-bg); }
+.audio-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+table.list.compact th, table.list.compact td { padding: 4px 4px; }
+table.list.compact th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+input.cell { width: 52px; padding: 4px 6px; }
+input.cell.wide { width: 80px; }
+.ear-r { color: #c0392b; }
+.ear-l { color: #1f5fbf; }
+.ear-tag { font-weight: 700; font-size: 12px; width: 16px; padding-top: 5px; flex: none; }
+svg.audiogram { width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+svg.audiogram text { font-size: 9px; fill: var(--muted); }
+svg.audiogram line.grid { stroke: #eef2f5; }
+svg.audiogram line.grid-strong { stroke: #cfd8df; stroke-dasharray: 3 3; }
+svg.audiogram g.ear-r { stroke: #c0392b; } svg.audiogram g.ear-l { stroke: #1f5fbf; }
+svg.audiogram g.ear-r text.bc { fill: #c0392b; font-size: 12px; } svg.audiogram g.ear-l text.bc { fill: #1f5fbf; font-size: 12px; }
+svg.audiogram polyline, svg.audiogram circle, svg.audiogram path { stroke-width: 1.5; }
+.numgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+label.f.num input { width: 100%; }
+.kpi b.kpi-s { font-size: 15px; }
+ul.findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+ul.findings li { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
+ul.findings li.ok { border-color: var(--ok); } ul.findings li.warn { border-color: var(--warn); } ul.findings li.bad { border-color: var(--bad); color: var(--bad); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

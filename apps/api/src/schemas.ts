@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { history as hx } from '@vcp/engine';
+import { history as hx, findings as fx } from '@vcp/engine';
 
 /** Case-history answers: only known fields and option ids are accepted. */
 export const historySchema = z
@@ -23,6 +23,53 @@ const dh = z
     dur: z.enum(['lt60', 'gt60']).optional(),
     latencySec: z.number().min(0).max(600).optional(),
     durationSec: z.number().min(0).max(3600).optional(),
+  })
+  .strict();
+
+const ids = (opts: readonly (readonly [string, string])[]) => z.enum(opts.map(([id]) => id) as [string, ...string[]]);
+const db = z.number().min(-20).max(130);
+const earAudio = z
+  .object({ ac: z.partialRecord(z.enum(fx.FREQS.map(String) as [string, ...string[]]), db).optional(), bc: z.partialRecord(z.enum(fx.FREQS.map(String) as [string, ...string[]]), db).optional() })
+  .strict();
+const reading = z.object({ sys: z.number().min(40).max(280).optional(), dia: z.number().min(20).max(180).optional(), hr: z.number().min(20).max(250).optional() }).strict();
+
+/** Audiology, vestibular laboratory, balance, functional tests and imaging. */
+export const testsSchema = z
+  .object({
+    au: z
+      .object(
+        Object.fromEntries(
+          (Object.keys(fx.AU_OPTIONS) as fx.AuKey[]).map((k) => {
+            const one = ids(fx.AU_OPTIONS[k]);
+            return [k, (fx.isPerEar(k) ? z.object({ R: one.optional(), L: one.optional() }).strict() : one).optional()];
+          }),
+        ),
+      )
+      .strict()
+      .optional(),
+    audiogram: z.object({ R: earAudio.optional(), L: earAudio.optional() }).strict().optional(),
+    vhitGains: z.partialRecord(z.enum(['latR', 'latL', 'antR', 'antL', 'postR', 'postL']), z.number().min(0).max(2)).optional(),
+    caloric: z.partialRecord(z.enum(['rw', 'rc', 'lw', 'lc']), z.number().min(0).max(200)).optional(),
+    stand: z
+      .object({ lying: reading.optional(), min1: reading.optional(), min3: reading.optional(), min10: reading.optional(), symptoms: z.boolean().optional() })
+      .strict()
+      .optional(),
+    fn: z
+      .object({
+        ...Object.fromEntries((Object.keys(fx.FN_CHOICES) as fx.FnChoiceKey[]).map((k) => [k, ids(fx.FN_CHOICES[k]).optional()])),
+        ...Object.fromEntries((Object.keys(fx.FN_NUMBERS) as fx.FnNumberKey[]).map((k) => [k, z.number().min(-90).max(1000).optional()])),
+      })
+      .strict()
+      .optional(),
+    imaging: z
+      .object({
+        done: z.array(ids(fx.IMAGING_OPTIONS.done)).max(20).optional(),
+        find: z.array(ids(fx.IMAGING_OPTIONS.find)).max(30).optional(),
+        side: ids(fx.IMAGING_OPTIONS.side).optional(),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -116,6 +163,7 @@ export const visitDataSchema = z
     positional: positionalSchema.default({ performed: [] }),
     chosenCandidate: z.string().max(20).optional(),
     hints: hintsSchema.optional(),
+    tests: testsSchema.default({}),
     vog: z.array(vogSchema).max(20).default([]),
     treatmentLog: z
       .array(z.object({ at: z.string().max(40), maneuver: z.string().max(40), side: z.enum(['R', 'L']).nullable(), result: z.string().max(500) }).strict())

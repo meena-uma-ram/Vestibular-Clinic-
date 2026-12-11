@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { evaluateVisit } from '@vcp/engine';
 import { api, ApiError, type Me } from '../api.ts';
 import type { VisitData } from '../visitTypes.ts';
 import { BppvResult, PositionalPanel } from '../components/PositionalPanel.tsx';
@@ -6,6 +7,7 @@ import { HintsPanel, HintsResult } from '../components/HintsPanel.tsx';
 import { VideoPanel } from '../components/VideoPanel.tsx';
 import { AssistantPanel } from '../components/AssistantPanel.tsx';
 import { HistoryPanel, HistoryResult } from '../components/HistoryPanel.tsx';
+import { TestsPanel, TestsResult } from '../components/TestsPanel.tsx';
 
 interface VisitResp {
   id: string;
@@ -16,9 +18,10 @@ interface VisitResp {
   data: VisitData;
 }
 
-type Tab = 'history' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
+type Tab = 'history' | 'tests' | 'positional' | 'hints' | 'video' | 'notes' | 'assistant';
 const TABS: [Tab, string][] = [
   ['history', 'Case history'],
+  ['tests', 'Tests & imaging'],
   ['positional', 'Positional tests (BPPV)'],
   ['hints', 'Acute dizziness (HINTS+)'],
   ['video', 'Video nystagmus'],
@@ -95,7 +98,9 @@ export function Visit({ id, me }: { id: string; me: Me }) {
     timer.current = window.setTimeout(flush, 700);
   };
 
-  if (!v || !data) return <div className="muted">Loading…</div>;
+  const ev = useMemo(() => (data ? evaluateVisit(data) : null), [data]);
+
+  if (!v || !data || !ev) return <div className="muted">Loading…</div>;
 
   return (
     <div className="stack">
@@ -135,6 +140,7 @@ export function Visit({ id, me }: { id: string; me: Me }) {
             ))}
           </div>
           {tab === 'history' && <HistoryPanel data={data} set={set} readOnly={readOnly} focus={focus} />}
+          {tab === 'tests' && <TestsPanel data={data} set={set} readOnly={readOnly} ev={ev} />}
           {tab === 'positional' && <PositionalPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'hints' && <HintsPanel data={data} set={set} readOnly={readOnly} />}
           {tab === 'video' && <VideoPanel data={data} set={set} readOnly={readOnly} />}
@@ -165,14 +171,22 @@ export function Visit({ id, me }: { id: string; me: Me }) {
           {tab === 'history' ? (
             <HistoryResult
               data={data}
+              extra={ev.tests.evidence}
               onAsk={(f) => {
                 setFocus(null);
                 requestAnimationFrame(() => setFocus(f));
               }}
               onOpenPositional={() => setTab('positional')}
             />
+          ) : tab === 'tests' ? (
+            <TestsResult ev={ev} />
           ) : (
             <>
+              {ev.alerts.filter((a) => a.startsWith('Imaging')).map((a) => (
+                <div key={a} className="banner warn small">
+                  {a}
+                </div>
+              ))}
               <HintsResult data={data} />
               <BppvResult data={data} set={set} readOnly={readOnly} />
             </>

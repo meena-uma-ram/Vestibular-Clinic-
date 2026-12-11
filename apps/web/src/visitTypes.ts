@@ -1,4 +1,4 @@
-import type { GateAnswers, HintsExam, PositionalFindings, Precaution } from '@vcp/engine';
+import type { CaseHistory, GateAnswers, HintsExam, PositionalFindings, Precaution, TestResults } from '@vcp/engine';
 
 export type VogTest = 'dhR' | 'dhL' | 'slR' | 'slL' | 'hang' | 'rollR' | 'rollL' | 'spontaneous';
 
@@ -17,7 +17,8 @@ export interface VogRecord {
 /** Mirrors the server's visitDataSchema (apps/api/src/schemas.ts). */
 export interface VisitData {
   complaint: string;
-  history: Record<string, unknown>;
+  history: CaseHistory;
+  tests: TestResults;
   age?: number;
   severeFalls?: boolean;
   precautions: Precaution[];

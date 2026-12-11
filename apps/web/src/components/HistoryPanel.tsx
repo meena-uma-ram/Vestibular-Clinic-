@@ -4,7 +4,7 @@ import type { VisitData } from '../visitTypes.ts';
 
 type H = hx.CaseHistory;
 
-const historyOf = (d: VisitData): H => ({ ...(d.history as H), ...(d.age != null ? { age: d.age } : {}) });
+const historyOf = (d: VisitData): H => ({ ...d.history, ...(d.age != null ? { age: d.age } : {}) });
 
 export function evaluateHistory(d: VisitData, extra: readonly hx.ExtraEvidence[] = []) {
   const h = historyOf(d);
@@ -15,11 +15,11 @@ export function evaluateHistory(d: VisitData, extra: readonly hx.ExtraEvidence[]
 const fieldId = (f: string) => `hq-${f}`;
 
 export function HistoryPanel({ data, set, readOnly, focus }: { data: VisitData; set: (d: VisitData) => void; readOnly: boolean; focus?: string | null }) {
-  const h = data.history as H;
+  const h = data.history;
   const na = hx.notApplicable(h);
   const toggle = (f: hx.HistoryField, id: string) => {
     const { age: _a, ...next } = hx.toggleAnswer(h, f, id);
-    set({ ...data, history: next as Record<string, unknown> });
+    set({ ...data, history: next });
   };
   const anchor = useRef<string | null>(null);
   useEffect(() => {

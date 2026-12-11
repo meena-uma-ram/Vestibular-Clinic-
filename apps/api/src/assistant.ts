@@ -45,7 +45,7 @@ export type AssistantOutput = z.infer<typeof AssistantOutput>;
 const SYSTEM = `You are a clinical decision-support assistant in a vestibular (dizziness and balance) clinic.
 Your readers are trained audiologists, physiotherapists, ENT surgeons and neurologists.
 
-You receive one visit as structured JSON: patient factors, the structured case history (answer ids from fixed lists), positional test findings, HINTS+ findings, video-oculography measurements, and the output of the clinic's deterministic rule engine (BPPV canal finder based on Bárány Society criteria and the AAO-HNS 2017 guideline; HINTS+ interpretation following GRACE-3; a weighted history differential with a Bárány syndrome layer).
+You receive one visit as structured JSON: patient factors, the structured case history (answer ids from fixed lists), audiology / vestibular laboratory / balance / functional / imaging results (with the engine's derived findings), positional test findings, HINTS+ findings, video-oculography measurements, and the output of the clinic's deterministic rule engine (BPPV canal finder based on Bárány Society criteria and the AAO-HNS 2017 guideline; HINTS+ interpretation following GRACE-3; a weighted history differential with a Bárány syndrome layer).
 
 How to work:
 - Reason from the findings. Use Bárány Society ICVD criteria, AAO-HNS BPPV guideline (2017) and GRACE-3 (2023).
@@ -65,6 +65,8 @@ export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
     // structured answers only (option ids from a fixed list); the free-text complaint is never sent
     caseHistory: data.history,
     positional: data.positional,
+    // numbers and option ids only; the imaging date is left out
+    testResults: { ...data.tests, ...(data.tests.imaging ? { imaging: { ...data.tests.imaging, date: undefined } } : {}) },
     hints: data.hints ?? null,
     videoOculography: data.vog.map((v) => ({
       test: v.test,
@@ -83,6 +85,7 @@ export function deidentify(data: VisitData, evaluation: VisitEvaluation) {
       unexplainedPositionalFindings: evaluation.bppv.unexplained,
       treatment: evaluation.bppv.plans.map((p) => ({ for: p.candidate, primary: p.plan.primary?.name ?? null, side: p.plan.primary?.side ?? null })),
       hints: evaluation.hints ? { gate: evaluation.hints.gate.title, result: evaluation.hints.result.kind, centralSigns: evaluation.hints.result.central.map((c) => c[1]) } : null,
+      testFindings: evaluation.tests.findings.map((f) => f.text),
       historySyndrome: evaluation.history.syndrome,
       historyDifferential: evaluation.history.differential.slice(0, 8).map((c) => ({ condition: c.name, score: c.score, band: c.band, for: c.pro, against: c.con })),
       alerts: evaluation.alerts,

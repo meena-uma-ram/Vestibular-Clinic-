@@ -7,3 +7,8 @@ export type { GateAnswers, GateHistory, GateVerdict, HintsExam, HintsResult } fr
 export * as history from './history.ts';
 export { differential, syndrome, askNext } from './history.ts';
 export type { CaseHistory, RankedCondition, ExtraEvidence, Syndrome } from './history.ts';
+export * as findings from './findings.ts';
+export { interpretFindings } from './findings.ts';
+export type { TestResults, Interpretation } from './findings.ts';
+export { evaluateVisit, summaryOf, testContext } from './visit.ts';
+export type { VisitInput, VisitEvaluation } from './visit.ts';

@@ -29,3 +29,41 @@ describe('history validation', () => {
     expect(visitDataSchema.safeParse({ history: { dur: 'seconds', trig: ['lying', 'lookUp'] } }).success).toBe(true);
   });
 });
+
+describe('test results in the evaluation', () => {
+  it('feeds audiology into the differential and imaging into the safety screen', () => {
+    const data = visitDataSchema.parse({
+      history: { course: 'recurrent', dur: 'min20to12h', ear: ['hl', 'fullness'], hearSide: 'L', hearPat: 'fluct' },
+      tests: {
+        audiogram: { L: { ac: { 250: 55, 500: 50, 1000: 35, 2000: 20, 4000: 15 } }, R: { ac: { 250: 10, 500: 10, 1000: 10, 2000: 10, 4000: 10 } } },
+        imaging: { done: ['cspine'], find: ['cspondylosis'], date: '2026-01-02' },
+      },
+      age: 50,
+      positional: { performed: ['dhR', 'dhL'], dhR: { dir: 'upT', tor: 'R', lat: 'yes', dur: 'lt60' }, dhL: { dir: 'none' } },
+    });
+    const e = evaluateVisit(data);
+    const md = e.history.differential.find((c) => c.id === 'md');
+    expect(md?.pro).toContain('Test: audiogram meets the criterion');
+    expect(e.alerts.join(' ')).toMatch(/Imaging adds neck precautions/);
+    // neck precaution: no Epley; Semont instead
+    expect(e.bppv.plans[0]?.plan.primary?.key).toBe('semont');
+    const payload = JSON.stringify(deidentify(data, e));
+    expect(payload).not.toContain('2026-01-02');
+    expect(payload).toContain("Ménière's audiometric criterion".slice(0, 5));
+  });
+  it('withholds treatment plans when imaging shows a vascular red flag', () => {
+    const data = visitDataSchema.parse({
+      tests: { imaging: { find: ['vbStenosis'] } },
+      positional: { performed: ['dhR', 'dhL'], dhR: { dir: 'upT', tor: 'R', lat: 'yes', dur: 'lt60' }, dhL: { dir: 'none' } },
+    });
+    const e = evaluateVisit(data);
+    expect(e.bppv.plans).toEqual([]);
+    expect(e.alerts.join(' ')).toMatch(/vertebral \/ basilar/);
+  });
+  it('rejects unknown test fields and out-of-range numbers', () => {
+    expect(visitDataSchema.safeParse({ tests: { au: { oto: 'normal' } } }).success).toBe(false);
+    expect(visitDataSchema.safeParse({ tests: { au: { oto: { R: 'normal' } } } }).success).toBe(true);
+    expect(visitDataSchema.safeParse({ tests: { vhitGains: { latR: 5 } } }).success).toBe(false);
+    expect(visitDataSchema.safeParse({ tests: { audiogram: { R: { ac: { 750: 20 } } } } }).success).toBe(false);
+  });
+});

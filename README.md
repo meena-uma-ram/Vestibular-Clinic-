@@ -17,7 +17,7 @@ It is the successor to *Vestibular Clinic Protocol v85*, a single-file decision 
 | **Video nystagmus** | Webcam eye tracking in the browser (MediaPipe iris landmarks). Measures fast-phase direction, slow-phase velocity, latency and duration, and turns them into positional findings. Video never leaves the device. |
 | **Patient records** | Patients, visits, signed (locked) visits, treatment log. Identity and findings are encrypted at rest (AES-256-GCM, per-clinic keys). |
 | **Outcomes** | DHI and ABC questionnaires with severity bands, trend charts and minimal-clinically-important-change flags. |
-| **Clinics & teaching** | Multiple clinics per user, roles (admin, clinician, student), teaching clinics with synthetic cases where students have read-only access. Full audit log. |
+| **Clinics & teaching** | Multiple clinics per user, roles (admin, clinician, student), teaching clinics with ten synthetic cases (BPPV variants, neuritis, stroke, central positional, Ménière's, vestibular migraine, PPPD, orthostatic) and a reveal-the-answer banner. Students have read-only access. Full audit log. |
 | **AI assistant** | Optional. Claude reviews the structured findings and the rule engine's result: differential, disagreements with the engine, next steps, report draft. Receives no identifiers and no free text. |
 | **Case history** | Symptom, timing and trigger with Bárány syndrome layers and a live differential. |
 | **Complaint proformas** | Structured question sets per presenting complaint. |
@@ -71,11 +71,22 @@ npm run dev:web
 
 Open http://localhost:5173, choose **Create a clinic**, and pick **Teaching** to try it with synthetic cases.
 
-## Standalone file
+## Standalone file (offline edition)
 
-[`standalone/Vestibular_Clinic_Guided.html`](standalone/Vestibular_Clinic_Guided.html) is the guided assessment as one HTML file: open it in any browser, no server or internet needed. It uses the same clinical engine and produces the clinical report and patient letter. Nothing is saved: closing the page clears it, so print or copy the report first. It has no patient records, video analysis, AI assistant or home program; those need the full app.
+[`standalone/Vestibular_Clinic.html`](standalone/Vestibular_Clinic.html) is the whole clinical side of the app in one 1.1 MB HTML file: open it in any browser, with no server and no internet connection. It makes no network requests.
 
-Rebuild it after changing the engine or the workflow:
+| In the file | Only in the full app |
+|---|---|
+| Guided workflow and the full form (history, proformas, tests and imaging, positional tests, HINTS+, plan and rehab, notes) | Patient list across visits, signed visits, audit log |
+| DHI and ABC questionnaires with trends | Clinics, accounts, roles, two-step sign-in |
+| Video nystagmus analysis with demo recordings | Camera eye tracking (the model is about 33 MB) |
+| Clinical report (three levels) and patient letter | Patient home-program app |
+| Ten teaching cases with expected answers | AI assistant |
+| Learning: criteria, eye movements, maneuvers with timers, concepts, mind map | Server storage, backups, export and erasure |
+
+Nothing is stored in the browser. **Save…** writes the record (one patient's visit and questionnaires) to a file, encrypted with AES-256-GCM when a password is given (key from PBKDF2-SHA-256, 600 000 iterations); **Open…** reads it back. The page warns before closing with unsaved answers.
+
+Rebuild it after changing the engine, the screens or the learning content:
 
 ```bash
 npm run build:standalone -w @vcp/web
@@ -103,7 +114,7 @@ The compose file has not yet been run under Docker; its steps were checked one b
 npm test
 ```
 
-- `packages/engine`: 146 tests, including the guided workflow across every combination of triage answers, the standard clinical cases and synthetic nystagmus recordings.
+- `packages/engine`: 147 tests, including all ten teaching cases reaching their expected answer, including the guided workflow across every combination of triage answers, the standard clinical cases and synthetic nystagmus recordings.
 - `apps/api`: 61 tests against a real Postgres: clinic separation, row-level security (run as a restricted role), encryption and tamper detection, two-step sign-in, passwords and sessions, roles, signed-visit locking, outcomes, home programs, export, erasure, key rotation, backup and restore, audit trail, AI payload de-identification. Set `TEST_DATABASE_URL` (default `postgres://vcp@localhost:54329/vcp_test`); the tests **drop and recreate** their test databases.
 - **Validation**: `npm run validate -w @vcp/engine` runs the 34 written cases in `packages/engine/validation/cases`; add `-- --report` to rewrite [docs/validation/report.md](docs/validation/report.md).
 - **Accessibility**: `npm run a11y` checks the app's screens with axe-core against WCAG 2.1 A/AA (needs the dev servers running).

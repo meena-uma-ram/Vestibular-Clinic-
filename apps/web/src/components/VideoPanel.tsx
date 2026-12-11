@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { analyzeNystagmus, suggestDhFinding, suggestRollFinding, type EyeSample, type NystagmusAnalysis, type PositionalFindings } from '@vcp/engine';
 import { demoRecording, getLandmarker, track } from '../vision.ts';
+import { runtime } from '../runtime.ts';
 import type { VisitData, VogRecord, VogTest } from '../visitTypes.ts';
 
 const TESTS: [VogTest, string][] = [
@@ -227,8 +228,8 @@ export function VideoPanel({ data, set, readOnly }: { data: VisitData; set: (d: 
             {status === 'idle' || status === 'loading' ? (
               <div className="vid-msg">
                 <div className="stack" style={{ alignItems: 'center' }}>
-                  <span>{msg || 'Camera off'}</span>
-                  {status === 'idle' && !readOnly && (
+                  <span>{msg || (runtime.standalone ? 'Camera tracking needs the full app. Use a demo recording to see the analysis.' : 'Camera off')}</span>
+                  {status === 'idle' && !readOnly && !runtime.standalone && (
                     <button className="btn primary" onClick={startCamera}>
                       Start camera
                     </button>

@@ -1,0 +1,330 @@
+// Synthetic teaching cases, shared by the server (which loads them into a teaching clinic) and the
+// standalone file. Every name is fictional and marked as a teaching case.
+
+/** A teaching case: identity, how long ago the visit was, the visit's findings, optional DHI history. */
+export interface TeachingCase {
+  identity: { name: string; sex?: 'female' | 'male' | 'other'; notes?: string };
+  daysAgo: number;
+  /** Visit findings in the visit-record format (partial). */
+  visit: Record<string, unknown> & { complaint?: string; age?: number };
+  /** DHI totals as [days ago, total] */
+  dhi?: [number, number][];
+}
+
+export const TEACHING_CASES: TeachingCase[] = [
+  {
+    identity: { name: 'TEACHING · Case 1 · classic posterior canal', sex: 'female', notes: 'Synthetic case' },
+    daysAgo: 21,
+    visit: {
+      complaint: 'Brief spinning when rolling over in bed and looking up, for 2 weeks.',
+      history: {
+        feel: ['spin'],
+        onset: 'sudden',
+        course: 'recurrent',
+        dur: 'seconds',
+        freq: 'daily',
+        nEp: '10plus',
+        between: 'normal',
+        trig: ['lying', 'lookUp'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['htn'],
+        falls: 'none',
+      },
+      age: 62,
+      precautions: [],
+      positional: { performed: ['dhR', 'dhL'], dhR: { dir: 'upT', tor: 'R', lat: 'yes', dur: 'lt60', latencySec: 3, durationSec: 22 }, dhL: { dir: 'none' } },
+    },
+    dhi: [
+      [21, 48],
+      [7, 14],
+    ],
+  },
+  {
+    identity: { name: 'TEACHING · Case 2 · neck precautions', sex: 'female', notes: 'Synthetic case' },
+    daysAgo: 14,
+    visit: {
+      complaint: 'Positional vertigo; cervical spondylosis with limited neck movement.',
+      history: {
+        feel: ['spin'],
+        onset: 'sudden',
+        course: 'recurrent',
+        dur: 'seconds',
+        trig: ['lying'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['neck', 'osteo'],
+        falls: 'near',
+      },
+      age: 71,
+      precautions: ['neck'],
+      positional: { performed: ['slR', 'slL'], slR: { dir: 'none' }, slL: { dir: 'upT', tor: 'L', lat: 'yes', dur: 'lt60' } },
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 3 · lateral canal, geotropic', sex: 'male', notes: 'Synthetic case' },
+    daysAgo: 10,
+    visit: {
+      complaint: 'Intense vertigo turning in bed to either side, worse to the left.',
+      history: {
+        feel: ['spin'],
+        onset: 'sudden',
+        course: 'recurrent',
+        dur: 'seconds',
+        trig: ['lying'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['none'],
+        falls: 'none',
+      },
+      age: 55,
+      positional: {
+        performed: ['dhR', 'dhL', 'roll'],
+        dhR: { dir: 'horiz' },
+        dhL: { dir: 'horiz' },
+        roll: { dir: 'geo', str: 'L', dur: 'lt60' },
+      },
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 4 · acute vestibular syndrome, peripheral', sex: 'male', notes: 'Synthetic case' },
+    daysAgo: 5,
+    visit: {
+      complaint: 'Sudden continuous vertigo with vomiting since yesterday; no hearing change, no neurological symptoms.',
+      history: {
+        feel: ['spin'],
+        onset: 'sudden',
+        course: 'single',
+        dur: 'days',
+        trig: ['headMove'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['viral'],
+        med: ['none'],
+        falls: 'none',
+      },
+      age: 44,
+      hints: {
+        gate: { continuous: 'yes', sinceOnset: '1to7d', nystagmus: 'spontaneous', redFlags: 'none', neckSafe: 'yes' },
+        exam: { headImpulseR: 'abnormal', headImpulseL: 'normal', nystagmus: 'unidirectional', nystagmusDir: 'L', skew: 'none', hearing: 'normal', gait: 1 },
+      },
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 5 · acute vestibular syndrome, central', sex: 'female', notes: 'Synthetic case' },
+    daysAgo: 2,
+    visit: {
+      complaint: 'Continuous dizziness and unsteadiness for 10 hours; hypertension and diabetes.',
+      history: {
+        feel: ['spin', 'unsteady'],
+        onset: 'sudden',
+        course: 'single',
+        dur: 'h12to3d',
+        trig: ['spontaneous'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['htn', 'diabetes', 'smoker'],
+        falls: 'none',
+      },
+      age: 68,
+      hints: {
+        gate: { continuous: 'yes', sinceOnset: 'lt24h', nystagmus: 'spontaneous', redFlags: 'none', neckSafe: 'yes' },
+        exam: { headImpulseR: 'normal', headImpulseL: 'normal', nystagmus: 'directionChanging', skew: 'present', hearing: 'normal', gait: 2 },
+      },
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 6 · pure downbeat (refer)', sex: 'male', notes: 'Synthetic case' },
+    daysAgo: 1,
+    visit: {
+      complaint: 'Dizziness lying down; unsteady walking for months.',
+      history: {
+        feel: ['unsteady', 'spin'],
+        onset: 'gradual',
+        course: 'chronic',
+        dur: 'constant',
+        trig: ['lying', 'dark'],
+        ear: ['none'],
+        neuro: ['ataxia'],
+        mig: ['none'],
+        auto: ['none'],
+        pre: ['none'],
+        med: ['none'],
+        falls: 'multiple',
+        aid: 'stick',
+      },
+      age: 77,
+      positional: {
+        performed: ['dhR', 'dhL'],
+        dhR: { dir: 'pureDown', lat: 'no', dur: 'gt60' },
+        dhL: { dir: 'pureDown', lat: 'no', dur: 'gt60' },
+      },
+    },
+  },
+  {
+    identity: { name: "TEACHING · Case 7 · Ménière's disease", sex: 'female', notes: 'Synthetic case' },
+    daysAgo: 30,
+    visit: {
+      complaint: 'Attacks of spinning for 2–4 hours with a full, roaring left ear and muffled hearing, several times a month.',
+      history: {
+        feel: ['spin'],
+        onset: 'sudden',
+        course: 'recurrent',
+        dur: 'min20to12h',
+        freq: 'monthly',
+        nEp: '5to9',
+        between: 'normal',
+        trig: ['spontaneous'],
+        ear: ['hl', 'tinnitus', 'fullness'],
+        hearSide: 'L',
+        hearPat: 'fluct',
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['none'],
+        falls: 'none',
+        mdS: ['spontaneous', 'fluctuating', 'roaring', 'fullness', 'twoAttacks', 'upTo24h'],
+      },
+      age: 49,
+      tests: {
+        audiogram: {
+          L: { ac: { 250: 55, 500: 50, 1000: 40, 2000: 30, 4000: 25 }, bc: { 250: 50, 500: 45, 1000: 40, 2000: 30, 4000: 25 } },
+          R: { ac: { 250: 10, 500: 10, 1000: 10, 2000: 15, 4000: 15 }, bc: { 250: 10, 500: 10, 1000: 10, 2000: 15, 4000: 15 } },
+        },
+      },
+    },
+    dhi: [
+      [30, 58],
+      [2, 40],
+    ],
+  },
+  {
+    identity: { name: 'TEACHING · Case 8 · vestibular migraine', sex: 'female', notes: 'Synthetic case' },
+    daysAgo: 12,
+    visit: {
+      complaint: 'Episodes of spinning and motion intolerance lasting hours, often with headache and light sensitivity; migraines since her teens.',
+      history: {
+        feel: ['spin', 'rock'],
+        onset: 'gradual',
+        course: 'recurrent',
+        dur: 'min20to12h',
+        freq: 'weekly',
+        nEp: '10plus',
+        between: 'normal',
+        trig: ['migraine', 'visual', 'spontaneous'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['history', 'headache', 'photo', 'phono', 'motionSick', 'family'],
+        auto: ['nausea'],
+        pre: ['none'],
+        med: ['none'],
+        falls: 'none',
+        vmS: ['severity', 'halfEpisodes', 'unilateral', 'pulsating', 'modSevere', 'photoPhono', 'ichd'],
+      },
+      age: 34,
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 9 · persistent postural-perceptual dizziness', sex: 'male', notes: 'Synthetic case' },
+    daysAgo: 8,
+    visit: {
+      complaint: 'Constant rocking and unsteadiness for 8 months since an attack of vestibular neuritis; worse in supermarkets and scrolling on screens.',
+      history: {
+        feel: ['rock', 'unsteady', 'foggy'],
+        onset: 'gradual',
+        course: 'chronic',
+        dur: 'constant',
+        trig: ['visual', 'upright', 'headMove'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['anxiety', 'fear'],
+        pre: ['viral'],
+        med: ['vn', 'anxDep'],
+        falls: 'none',
+        fun: ['work', 'avoids'],
+        pppdS: ['mostDays', 'motion', 'trigger', 'visual', 'upright', 'distress'],
+      },
+      age: 41,
+    },
+  },
+  {
+    identity: { name: 'TEACHING · Case 10 · orthostatic dizziness', sex: 'male', notes: 'Synthetic case' },
+    daysAgo: 3,
+    visit: {
+      complaint: 'Light-headed and greying of vision within a minute of standing up, since starting a new blood-pressure tablet.',
+      history: {
+        feel: ['light'],
+        onset: 'gradual',
+        course: 'recurrent',
+        dur: 'seconds',
+        freq: 'daily',
+        nEp: '10plus',
+        between: 'normal',
+        trig: ['standing'],
+        ear: ['none'],
+        neuro: ['none'],
+        mig: ['none'],
+        auto: ['presyncope'],
+        pre: ['newMed'],
+        med: ['htn', 'diabetes'],
+        falls: 'near',
+        syncS: ['presyncope', 'greying', 'visionDims', 'settlesLying', 'onStanding'],
+      },
+      age: 79,
+    },
+  },
+];
+
+/** What a student should conclude from each case, by case number (shown after they have tried it). */
+export const TEACHING_ANSWERS: Record<number, { answer: string; point: string }> = {
+  1: { answer: 'Right posterior canal BPPV (canalolithiasis): Epley maneuver to the right.', point: 'Upbeat-torsional nystagmus with latency, fading within a minute, on the right Dix-Hallpike.' },
+  2: {
+    answer: 'Left posterior canal BPPV found with side-lying tests: modified repositioning without neck extension.',
+    point: 'Neck precautions change the test (side-lying instead of Dix-Hallpike) and the maneuver, not the diagnosis.',
+  },
+  3: {
+    answer: 'Left lateral canal BPPV, geotropic (canalolithiasis): roll (barbecue) maneuver or Gufoni for the left side.',
+    point: 'Geotropic nystagmus on both roll sides; the stronger side is the affected ear.',
+  },
+  4: {
+    answer: 'Peripheral acute vestibular syndrome (vestibular neuritis, right): HINTS+ peripheral pattern.',
+    point: 'Abnormal head impulse to the affected side, direction-fixed nystagmus, no skew, normal hearing, able to walk.',
+  },
+  5: {
+    answer: 'Central pattern: treat as posterior-circulation stroke. Emergency pathway, MRI with diffusion.',
+    point: 'A normal head impulse in acute continuous vertigo is a danger sign, as are direction-changing nystagmus and skew.',
+  },
+  6: {
+    answer: 'Persistent pure downbeat nystagmus with ataxia: possible central cause. Refer to neurology; no maneuvers.',
+    point: 'Pure downbeat that does not fade, with neurological signs, is not BPPV until proven otherwise.',
+  },
+  7: {
+    answer: "Ménière's disease (left): low-frequency sensorineural hearing loss with fluctuating aural symptoms.",
+    point: 'Attacks of 20 minutes to 12 hours with documented low-frequency hearing loss in the same ear.',
+  },
+  8: { answer: 'Vestibular migraine.', point: 'Episodes of moderate-to-severe vestibular symptoms with migraine features in at least half, in a person with migraine.' },
+  9: {
+    answer: 'Persistent postural-perceptual dizziness (PPPD) after vestibular neuritis.',
+    point: 'Most days for three months or more, worse upright and with motion and busy visual scenes; vestibular rehabilitation and CBT help.',
+  },
+  10: {
+    answer: 'Orthostatic hypotension, probably medication-related: lying-standing blood pressure and a medication review.',
+    point: 'Light-headedness on standing is not vertigo; check blood pressure lying and standing before thinking of the inner ear. The engine still flags TIA because of age, vascular risk and repeated spells: spells that come only on standing, with greying vision, point to orthostatic hypotension, but if in doubt, arrange the TIA assessment.',
+  },
+};

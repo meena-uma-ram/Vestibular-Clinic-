@@ -102,12 +102,23 @@ async function scan(page, name) {
   } else console.log('- patient app skipped (no exercises to share)');
 
   // standalone guided file, opened from disk
-  const file = require('node:path').join(__dirname, '../standalone/Vestibular_Clinic_Guided.html');
+  const file = require('node:path').join(__dirname, '../standalone/Vestibular_Clinic.html');
   if (require('node:fs').existsSync(file)) {
     const sp = await ctx.newPage();
     await sp.goto('file://' + file);
     await sp.waitForSelector('.stepper');
     await scan(sp, 'Standalone: triage');
+    for (const [hash, name] of [['#/cases', 'teaching cases'], ['#/learn/maneuvers', 'learn'], ['#/about', 'about'], ['#/report', 'report']]) {
+      await sp.goto('file://' + file + hash);
+      await scan(sp, `Standalone: ${name}`);
+    }
+    await sp.goto('file://' + file + '#/cases');
+    await sp.locator('.cases .card button').first().click();
+    await sp.click('.mode-switch button:has-text("Full form")');
+    await sp.click('button[role=tab]:has-text("Questionnaires")');
+    await scan(sp, 'Standalone: questionnaires');
+    await sp.click('button:has-text("Save…")');
+    await scan(sp, 'Standalone: save panel');
   }
   await b.close();
   const bad = results.filter((r) => r.violations.length);

@@ -136,3 +136,34 @@ describe('guided workflow', () => {
     expect(n).toBe(4 * 6 * 4 * 3 * 4);
   });
 });
+
+describe('teaching cases', () => {
+  // The expected top condition (or BPPV canal) for each case, matching TEACHING_ANSWERS.
+  const EXPECT: Record<number, { top?: string; bppv?: string; hints?: string; urgent?: boolean }> = {
+    1: { bppv: 'pccaR' },
+    2: { bppv: 'pccaL' },
+    3: { bppv: 'lcgL' },
+    4: { top: 'vn', hints: 'peripheral' },
+    5: { hints: 'central', urgent: true },
+    6: { top: 'central', urgent: true },
+    7: { top: 'md' },
+    8: { top: 'vm' },
+    9: { top: 'pppd' },
+    10: { top: 'ortho' },
+  };
+  it('every case reaches its teaching answer', async () => {
+    const { TEACHING_CASES, TEACHING_ANSWERS } = await import('../src/teaching.ts');
+    expect(TEACHING_CASES).toHaveLength(10);
+    TEACHING_CASES.forEach((c, i) => {
+      const n = i + 1;
+      expect(TEACHING_ANSWERS[n]).toBeDefined();
+      const d = input(c.visit as Partial<VisitInput>);
+      const ev = evaluateVisit(d);
+      const e = EXPECT[n]!;
+      if (e.top) expect(ev.history.differential[0]?.id, `case ${n}`).toBe(e.top);
+      if (e.bppv) expect(ev.bppv.working.map((w) => w.id), `case ${n}`).toEqual([e.bppv]);
+      if (e.hints) expect(ev.hints?.result.kind, `case ${n}`).toBe(e.hints);
+      if (e.urgent) expect(workflow(d, ev).steps.map((s) => s.id), `case ${n}`).toContain('urgent');
+    });
+  });
+});

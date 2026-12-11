@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { runtime } from '../runtime.ts';
 import { EyesPlayer } from '../components/EyesPlayer.tsx';
 
 // Learning content from v85. The criteria, concepts, mind map and maneuver step figures are
@@ -41,8 +42,8 @@ function StaticPage({ name }: { name: string }) {
   const [html, setHtml] = useState(cache.get(name) ?? '');
   useEffect(() => {
     if (cache.has(name)) return setHtml(cache.get(name)!);
-    fetch(`/learn/${name}.html`)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    runtime
+      .learn(`${name}.html`)
       .then((t) => {
         cache.set(name, t);
         setHtml(t);
@@ -90,15 +91,15 @@ function Maneuvers() {
   const [side, setSide] = useState<'R' | 'L'>('R');
   const [m, setM] = useState<ManFull | null>(null);
   useEffect(() => {
-    fetch('/learn/maneuvers.json')
-      .then((r) => r.json())
-      .then(setIdx);
+    runtime
+      .learn('maneuvers.json')
+      .then((t) => setIdx(JSON.parse(t)));
   }, []);
   useEffect(() => {
     setM(null);
-    fetch(`/learn/m/${encodeURIComponent(key)}.json`)
-      .then((r) => r.json())
-      .then(setM);
+    runtime
+      .learn(`m/${encodeURIComponent(key)}.json`)
+      .then((t) => setM(JSON.parse(t)));
   }, [key]);
   const steps = m ? (m.sided ? m.steps[side] : m.steps.x) ?? [] : [];
   return (

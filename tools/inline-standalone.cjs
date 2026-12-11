@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const dist = path.join(__dirname, '../apps/web/dist-standalone');
-const out = process.argv[2] || path.join(__dirname, '../standalone/Vestibular_Clinic_Guided.html');
+const out = process.argv[2] || path.join(__dirname, '../standalone/Vestibular_Clinic.html');
 let html = fs.readFileSync(path.join(dist, 'standalone.html'), 'utf8');
 
 html = html.replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, href) => `<style>\n${fs.readFileSync(path.join(dist, href), 'utf8')}\n</style>`);

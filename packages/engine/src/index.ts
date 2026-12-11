@@ -21,3 +21,4 @@ export type { ReportDoc, ReportLevel, ReportContext, ReportInput } from './repor
 export * as workflow from './workflow.ts';
 export { workflow as visitWorkflow } from './workflow.ts';
 export type { Workflow, Step, StepId, TestArea } from './workflow.ts';
+export { TEACHING_CASES, TEACHING_ANSWERS, type TeachingCase } from './teaching.ts';

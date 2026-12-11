@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { ABC_ITEMS, DHI_ITEMS, DHI_MCID, scoreAbc, scoreDhi, type DhiAnswer, type OutcomeChange } from '@vcp/engine';
 import { api } from '../api.ts';
 
-interface OutcomeItem {
+export interface OutcomeItem {
   id: string;
   measure: 'DHI' | 'ABC';
   value: number;
   taken_on: string;
 }
-interface OutcomesResp {
+export interface OutcomesResp {
   items: OutcomeItem[];
   change: { DHI: OutcomeChange | null; ABC: OutcomeChange | null };
 }
@@ -73,13 +73,26 @@ function ChangeLine({ c, unit, mcid }: { c: OutcomeChange | null; unit: string; 
   );
 }
 
-export function Outcomes({ patientId, canWrite }: { patientId: string; canWrite: boolean }) {
+/** Where outcomes are read from and saved to: the server, or the record held by the standalone file. */
+export interface OutcomeStore {
+  id: string;
+  load(): Promise<OutcomesResp>;
+  save(measure: 'DHI' | 'ABC', takenOn: string, answers: unknown): Promise<unknown>;
+}
+export const apiOutcomes = (patientId: string): OutcomeStore => ({
+  id: patientId,
+  load: () => api.get<OutcomesResp>(`/api/patients/${patientId}/outcomes`),
+  save: (measure, takenOn, answers) => api.post(`/api/patients/${patientId}/outcomes`, { measure, takenOn, answers }),
+});
+
+export function Outcomes({ patientId, store: given, canWrite }: { patientId?: string; store?: OutcomeStore; canWrite: boolean }) {
+  const store = given ?? apiOutcomes(patientId!);
   const [data, setData] = useState<OutcomesResp | null>(null);
   const [form, setForm] = useState<'DHI' | 'ABC' | null>(null);
-  const load = () => api.get<OutcomesResp>(`/api/patients/${patientId}/outcomes`).then(setData);
+  const load = () => store.load().then(setData);
   useEffect(() => {
     load();
-  }, [patientId]);
+  }, [store.id, given]);
   const dhi = data?.items.filter((i) => i.measure === 'DHI') ?? [];
   const abc = data?.items.filter((i) => i.measure === 'ABC') ?? [];
 
@@ -98,8 +111,8 @@ export function Outcomes({ patientId, canWrite }: { patientId: string; canWrite:
           </div>
         )}
       </div>
-      {form === 'DHI' && <DhiForm onDone={() => (setForm(null), load())} patientId={patientId} />}
-      {form === 'ABC' && <AbcForm onDone={() => (setForm(null), load())} patientId={patientId} />}
+      {form === 'DHI' && <DhiForm onDone={() => (setForm(null), load())} store={store} />}
+      {form === 'ABC' && <AbcForm onDone={() => (setForm(null), load())} store={store} />}
       <div>
         <h3>Dizziness Handicap Inventory</h3>
         {dhi.length ? (
@@ -128,7 +141,7 @@ export function Outcomes({ patientId, canWrite }: { patientId: string; canWrite:
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function DhiForm({ patientId, onDone }: { patientId: string; onDone: () => void }) {
+function DhiForm({ store, onDone }: { store: OutcomeStore; onDone: () => void }) {
   const [a, setA] = useState<Record<number, DhiAnswer>>({});
   const [date, setDate] = useState(today());
   const s = scoreDhi(a);
@@ -158,7 +171,7 @@ function DhiForm({ patientId, onDone }: { patientId: string; onDone: () => void 
         ))}
       </div>
       <div className="row">
-        <button className="btn primary" disabled={!s.complete} onClick={() => api.post(`/api/patients/${patientId}/outcomes`, { measure: 'DHI', takenOn: date, answers: a }).then(onDone)}>
+        <button className="btn primary" disabled={!s.complete} onClick={() => store.save('DHI', date, a).then(onDone)}>
           Save DHI
         </button>
         <button className="btn" onClick={onDone}>
@@ -170,7 +183,7 @@ function DhiForm({ patientId, onDone }: { patientId: string; onDone: () => void 
   );
 }
 
-function AbcForm({ patientId, onDone }: { patientId: string; onDone: () => void }) {
+function AbcForm({ store, onDone }: { store: OutcomeStore; onDone: () => void }) {
   const [a, setA] = useState<(number | null)[]>(Array(16).fill(null));
   const [date, setDate] = useState(today());
   const s = scoreAbc(a);
@@ -210,7 +223,7 @@ function AbcForm({ patientId, onDone }: { patientId: string; onDone: () => void 
         ))}
       </div>
       <div className="row">
-        <button className="btn primary" disabled={!s.complete} onClick={() => api.post(`/api/patients/${patientId}/outcomes`, { measure: 'ABC', takenOn: date, answers: a }).then(onDone)}>
+        <button className="btn primary" disabled={!s.complete} onClick={() => store.save('ABC', date, a).then(onDone)}>
           Save ABC
         </button>
         <button className="btn" onClick={onDone}>
